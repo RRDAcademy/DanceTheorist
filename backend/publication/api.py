@@ -77,6 +77,10 @@ class ArticleSerializer(serializers.ModelSerializer):
   return value
 class ArticleViewSet(viewsets.ModelViewSet):
  serializer_class=ArticleSerializer
+ def finalize_response(self,request,response,*args,**kwargs):
+  response=super().finalize_response(request,response,*args,**kwargs)
+  response['Cache-Control']='no-store'
+  return response
  def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] and not self.request.user.is_authenticated else [permissions.IsAuthenticated()]
  def get_queryset(self):
   qs=Article.objects.select_related('author','category')
