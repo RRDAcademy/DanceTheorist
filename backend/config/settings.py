@@ -19,7 +19,11 @@ DATABASES={'default':dj_database_url.parse(os.getenv('DATABASE_URL') or os.geten
 DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS']=True
 AUTH_USER_MODEL='publication.User'
 AUTH_PASSWORD_VALIDATORS=[{'NAME':'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},{'NAME':'django.contrib.auth.password_validation.MinimumLengthValidator'},{'NAME':'django.contrib.auth.password_validation.CommonPasswordValidator'},{'NAME':'django.contrib.auth.password_validation.NumericPasswordValidator'}]
-CORS_ALLOWED_ORIGINS=os.getenv('FRONTEND_ORIGINS','http://localhost:3000,http://localhost:3001').split(',')
+CORS_ALLOWED_ORIGINS=[origin.strip().rstrip('/') for origin in os.getenv('FRONTEND_ORIGINS','http://localhost:3000,http://localhost:3001').split(',') if origin.strip()]
+if os.getenv('VERCEL'):
+ for origin in ['https://studio.dancetheorist.co.za','https://dancetheorist.co.za']:
+  if origin not in CORS_ALLOWED_ORIGINS:CORS_ALLOWED_ORIGINS.append(origin)
+
 CSRF_TRUSTED_ORIGINS=CORS_ALLOWED_ORIGINS
 CORS_ALLOW_CREDENTIALS=True
 SESSION_COOKIE_HTTPONLY=True
