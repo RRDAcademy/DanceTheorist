@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from rest_framework import serializers,viewsets,permissions
 from rest_framework.decorators import api_view,permission_classes,throttle_classes
 from rest_framework.response import Response
+from rest_framework.exceptions import APIException
 from rest_framework.throttling import AnonRateThrottle
 from .models import User,Category,Article,PublicationSettings,Media
 class LoginThrottle(AnonRateThrottle): scope='login'
@@ -88,6 +89,18 @@ class ArticleViewSet(viewsets.ModelViewSet):
   published=serializer.instance.published_at
   if serializer.validated_data.get('status')=='published' and not published:published=timezone.now()
   serializer.save(published_at=published)
+ def perform_destroy(self,instance):
+  from .storage import storage
+  # Files are removed first so failed storage requests retain a retryable article.
+  with transaction.atomic():
+   article=Article.objects.select_for_update().get(pk=instance.pk)
+   grouped={}
+   for media in article.media.all():grouped.setdefault(media.provider,[]).append(media.key)
+   try:
+    for provider,keys in grouped.items():storage(provider).delete_many(keys)
+   except Exception:
+    error=APIException('Some files could not be deleted. The article was kept. Please retry deletion.');error.status_code=503;raise error from None
+   article.delete()
 class CategoryViewSet(viewsets.ModelViewSet):
  queryset=Category.objects.all();serializer_class=CategorySerializer
  def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] else [permissions.IsAuthenticated()]

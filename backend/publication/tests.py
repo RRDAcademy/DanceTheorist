@@ -81,3 +81,38 @@ class ArticleBlockTests(TestCase):
   from .api import ArticleSerializer
   s=ArticleSerializer(self.article,data={'blocks':[{'type':'unknown'}]},partial=True)
   self.assertFalse(s.is_valid())
+
+class ArticleDeletionTests(TestCase):
+ def setUp(self):
+  self.user=User.objects.create_user(username='delete-editor',password='test-long-password')
+  self.article=Article.objects.create(title='Delete me',slug='delete-me',author=self.user)
+  self.client=APIClient()
+ def test_anonymous_cannot_delete(self):
+  self.assertIn(self.client.delete(f'/api/articles/{self.article.pk}/').status_code,[403,404])
+  self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
+ def test_deletion_removes_article_media_and_files(self):
+  import tempfile
+  from pathlib import Path
+  from django.test import override_settings
+  from .models import Media
+  from .storage import LocalStorage
+  self.client.force_authenticate(self.user)
+  with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory)):
+   for key,kind in [('image.png','image/png'),('file.pdf','application/pdf')]:
+    LocalStorage().put(key,b'content',kind)
+    Media.objects.create(article=self.article,provider='local',key=key,name=key,content_type=kind)
+   response=self.client.delete(f'/api/articles/{self.article.pk}/')
+   self.assertEqual(response.status_code,204)
+   self.assertFalse(Article.objects.filter(pk=self.article.pk).exists())
+   self.assertFalse(Media.objects.filter(article_id=self.article.pk).exists())
+   self.assertFalse((Path(directory)/'media/image.png').exists())
+   self.assertFalse((Path(directory)/'media/file.pdf').exists())
+ def test_storage_failure_keeps_article_for_retry(self):
+  from unittest.mock import patch
+  from .models import Media
+  Media.objects.create(article=self.article,provider='supabase',key='image.png',name='image',content_type='image/png')
+  self.client.force_authenticate(self.user)
+  with patch('publication.storage.SupabaseStorage.delete_many',side_effect=OSError):
+   self.assertEqual(self.client.delete(f'/api/articles/{self.article.pk}/').status_code,503)
+  self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
+  self.assertTrue(Media.objects.filter(article=self.article).exists())
