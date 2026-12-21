@@ -1,0 +1,4 @@
+"use client";
+import {useEffect,useRef} from 'react';
+export type ActionResult={success:boolean;message:string};
+export default function ResultDialog({result,onClose}:{result:ActionResult|null;onClose:()=>void}){const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{if(result&&!ref.current?.open)ref.current?.showModal();if(!result&&ref.current?.open)ref.current.close()},[result]);return <dialog ref={ref} className="result-dialog" aria-labelledby="result-title" aria-describedby="result-description" onCancel={onClose} onClose={onClose}><div className={'result-symbol '+(result?.success?'result-success':'result-failure')} aria-hidden="true">{result?.success?'✓':'!'}</div><h2 id="result-title">{result?.success?'Success':'Something went wrong'}</h2><p id="result-description">{result?.message}</p><button autoFocus onClick={onClose}>OK</button></dialog>}

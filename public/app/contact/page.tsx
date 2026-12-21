@@ -1,1 +1,5 @@
-export default async function Page(){let value='';try{const r=await fetch(`${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/settings/`,{cache:'no-store'});if(r.ok)value=(await r.json()).contact_email;}catch{}return <><nav><a href="/">DANCETHEORIST</a><a href="/">Journal</a></nav><main><article><h1>Get in touch</h1><p style={{whiteSpace:'pre-wrap'}}>{value||'This page will be updated by the publication owner.'}</p></article></main></>}
+import PublicNav from '../PublicNav';
+import {Suspense} from 'react';
+import {Skeleton} from '../Skeleton';
+async function Content(){let value='';try{const r=await fetch(`${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/settings/`,{cache:'no-store'});if(!r.ok)throw Error('Unable to retrieve publication details');value=(await r.json()).contact_email;}catch{return <p>We couldn’t retrieve these details. Please try again shortly.</p>}return value?<p>Email <a href={'mailto:'+value}>{value}</a></p>:<p>Contact details will be available soon.</p>}
+export default function Page(){return <><PublicNav/><main><article><h1>Get in touch</h1><Suspense fallback={<Skeleton lines={5}/>}><Content/></Suspense></article></main></>}

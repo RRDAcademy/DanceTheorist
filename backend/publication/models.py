@@ -14,6 +14,7 @@ class Article(models.Model):
  slug=models.SlugField(unique=True,max_length=250)
  excerpt=models.TextField(blank=True)
  body=models.TextField(blank=True)
+ blocks=models.JSONField(default=list,blank=True)
  references=models.TextField(blank=True)
  category=models.ForeignKey(Category,on_delete=models.PROTECT,null=True,blank=True)
  tags=models.JSONField(default=list,blank=True)

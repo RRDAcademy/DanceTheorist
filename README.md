@@ -28,3 +28,11 @@ Session login, approved users only, owner/admin roles, immediate publication, dr
 ## Remaining work
 
 Inline image positioning, social sharing image configuration, account recovery workflow, production Vercel deployment verification and comprehensive UI testing. Media are currently displayed as a gallery before article text. Password recovery can use Django management commands until the recovery workflow is implemented. Uploads are limited to 4 MB to fit the standard Vercel request limit. Supabase integration has not been tested against a live project. No credentials or default accounts are included. No deployment has been made.
+
+## Article layouts and administration
+
+Admin sections have dedicated routes: `/articles`, `/categories`, `/publication`, `/accounts` (owners only), and `/profile` (personal password changes). Article rows open a reading preview before editing. Saves and uploads show a result dialog.
+
+Articles support an optional ordered layout of text, images, image-beside-text sections, quotations, and highlighted sections. Save an article before uploading its images, then select uploaded images in its layout sections. Sections replace the classic article body when present. Articles without sections retain the original rendering. Cover images appear in public journal listings. Run migrations to add the article layout field.
+
+The backend accepts Supabase-exported `POSTGRES_URL_NON_POOLING` or `POSTGRES_URL` when `DATABASE_URL` is unset, and `NEXT_PUBLIC_SUPABASE_URL` when `SUPABASE_URL` is unset. Secret keys belong exclusively in the backend environment. Both modern Supabase secret keys and legacy service-role keys are supported by the storage adapter.

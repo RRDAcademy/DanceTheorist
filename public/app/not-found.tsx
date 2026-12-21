@@ -1,1 +1,1 @@
-export default function NotFound(){return <main><h1>Story not found.</h1><p>This article may be unpublished or its address may have changed.</p><a href="/">Return to the journal</a></main>}
+export default function NotFound(){return <main><h1>Page not found.</h1><p>This page may have moved or may no longer be available.</p><a href="/">Return to the journal</a></main>}

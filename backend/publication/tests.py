@@ -45,7 +45,7 @@ class PublishingTests(TestCase):
   from django.test import override_settings
   from django.core.files.uploadedfile import SimpleUploadedFile
   from pathlib import Path
-  with tempfile.TemporaryDirectory(dir='/workspace') as directory,override_settings(BASE_DIR=Path(directory),STORAGE_BACKEND='local'):
+  with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory),STORAGE_BACKEND='local'):
    self.client.force_authenticate(self.admin)
    upload=SimpleUploadedFile('reference.pdf',b'%PDF-1.4\nReference',content_type='application/pdf')
    response=self.client.post('/api/upload/',{'file':upload,'article':self.article.pk},format='multipart')
@@ -60,3 +60,24 @@ class PublishingTests(TestCase):
   self.client.force_authenticate(self.admin)
   f=SimpleUploadedFile('bad.png',b'<html>bad</html>',content_type='image/png')
   self.assertEqual(self.client.post('/api/upload/',{'file':f,'article':self.article.pk},format='multipart').status_code,400)
+
+class ArticleBlockTests(TestCase):
+ def setUp(self):
+  self.user=User.objects.create_user(username='block-editor',password='test-long-password')
+  self.article=Article.objects.create(title='Layout',slug='layout',author=self.user)
+ def test_block_html_is_sanitized(self):
+  from .api import ArticleSerializer
+  s=ArticleSerializer(self.article,data={'blocks':[{'type':'text','text':'<p>Story</p><script>alert(1)</script>'}]},partial=True)
+  self.assertTrue(s.is_valid(),s.errors)
+  self.assertNotIn('<script>',s.validated_data['blocks'][0]['text'])
+ def test_image_from_another_article_is_rejected(self):
+  from .api import ArticleSerializer
+  from .models import Media
+  other=Article.objects.create(title='Other',slug='other',author=self.user)
+  image=Media.objects.create(article=other,provider='local',key='other.png',name='Other',content_type='image/png')
+  s=ArticleSerializer(self.article,data={'blocks':[{'type':'image','media_id':image.pk}]},partial=True)
+  self.assertFalse(s.is_valid())
+ def test_unknown_block_type_is_rejected(self):
+  from .api import ArticleSerializer
+  s=ArticleSerializer(self.article,data={'blocks':[{'type':'unknown'}]},partial=True)
+  self.assertFalse(s.is_valid())

@@ -50,9 +50,27 @@ class ArticleSerializer(serializers.ModelSerializer):
  category_slug=serializers.CharField(source='category.slug',read_only=True)
  class Meta:
   model=Article
-  fields=['media','id','title','slug','excerpt','body','references','category','category_name','category_slug','tags','weekly_column','status','author_name','published_at','updated_at']
+  fields=['media','id','title','slug','excerpt','body','blocks','references','category','category_name','category_slug','tags','weekly_column','status','author_name','published_at','updated_at']
   read_only_fields=['published_at','updated_at']
  def validate_body(self,value):return bleach.clean(value,tags=['p','br','h2','h3','strong','em','blockquote','ul','ol','li','a'],attributes={'a':['href','title']},strip=True)
+ def validate_blocks(self,value):
+  if not isinstance(value,list) or len(value)>100:raise serializers.ValidationError('Use up to 100 content blocks.')
+  cleaned=[]
+  for block in value:
+   if not isinstance(block,dict) or block.get('type') not in ['text','image','split','quote','highlight']:raise serializers.ValidationError('Invalid content block.')
+   item={'type':block['type']}
+   for field in ['text','heading']:
+    if not isinstance(block.get(field,''),str):raise serializers.ValidationError('Block text must be a string.')
+    item[field]=block.get(field,'')[:50000]
+   item['text']=self.validate_body(item['text']) if block['type'] in ['text','split','highlight'] else item['text']
+   media_id=block.get('media_id')
+   if media_id is not None:
+    if type(media_id) is not int:raise serializers.ValidationError('Invalid image selection.')
+    if not self.instance or not Media.objects.filter(pk=media_id,article=self.instance,content_type__startswith='image/').exists():raise serializers.ValidationError('Choose an image uploaded to this article.')
+   item['media_id']=media_id
+   item['side']='left' if block.get('side')=='left' else 'right'
+   cleaned.append(item)
+  return cleaned
  def validate_tags(self,value):
   if not isinstance(value,list) or any(not isinstance(t,str) for t in value):raise serializers.ValidationError('Use a list of tag names.')
   return value
@@ -126,10 +144,15 @@ def upload(request):
  else:return Response({'detail':'Choose a PNG, JPEG, WebP or PDF.'},status=400)
  try:article=Article.objects.get(pk=request.data.get('article'))
  except (Article.DoesNotExist,ValueError,TypeError):return Response({'detail':'Save the article before uploading.'},status=400)
+ is_cover=request.data.get('is_cover')=='true'
+ if is_cover and not kind.startswith('image/'):return Response({'detail':'Choose an image for the article cover.'},status=400)
  key=str(uuid.uuid4())+'.'+ext
  try:storage().put(key,data,kind)
  except Exception:return Response({'detail':'Storage unavailable. Check backend configuration.'},status=503)
- item=Media.objects.create(article=article,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=request.data.get('is_cover')=='true')
+ with transaction.atomic():
+  Article.objects.select_for_update().get(pk=article.pk)
+  if is_cover:Media.objects.filter(article=article,is_cover=True).update(is_cover=False)
+  item=Media.objects.create(article=article,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=request.data.get('is_cover')=='true')
  return Response(MediaSerializer(item).data,status=201)
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])

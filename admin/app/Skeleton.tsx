@@ -1,0 +1,2 @@
+export function Skeleton({lines=3}:{lines?:number}){return <div className="skeleton-group" role="status" aria-label="Content is being retrieved" aria-busy="true">{Array.from({length:lines},(_,i)=><div key={i} className="skeleton" style={{width:i===lines-1?'65%':'100%'}}/>)}</div>}
+export function CardSkeletons(){return <div className="grid">{Array.from({length:3},(_,i)=><section className="card" key={i}><Skeleton lines={4}/></section>)}</div>}

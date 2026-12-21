@@ -11,8 +11,10 @@ class LocalStorage:
 class SupabaseStorage:
  def request(self,key,method='GET',data=None,content_type='application/octet-stream'):
   secret=os.environ['SUPABASE_SECRET_KEY']
-  url=os.environ['SUPABASE_URL'].rstrip('/')+'/storage/v1/object/'+quote(os.environ.get('STORAGE_BUCKET','articles'),safe='')+'/'+quote(key,safe='/')
-  request=Request(url,data=data,method=method,headers={'Authorization':'Bearer '+secret,'apikey':secret,'Content-Type':content_type})
+  url=(os.getenv('SUPABASE_URL') or os.environ['NEXT_PUBLIC_SUPABASE_URL']).rstrip('/')+'/storage/v1/object/'+quote(os.environ.get('STORAGE_BUCKET','articles'),safe='')+'/'+quote(key,safe='/')
+  headers={'apikey':secret,'Content-Type':content_type}
+  if not secret.startswith('sb_secret_'):headers['Authorization']='Bearer '+secret
+  request=Request(url,data=data,method=method,headers=headers)
   with urlopen(request,timeout=20) as response:return response.read()
  def put(self,key,data,content_type):self.request(key,'POST',data,content_type)
  def get(self,key):return self.request(key)
