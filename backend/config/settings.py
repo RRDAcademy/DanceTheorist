@@ -7,7 +7,11 @@ load_dotenv(BASE_DIR/'.env')
 DEBUG=os.getenv('DEBUG','false').lower()=='true'
 SECRET_KEY=os.environ.get('DJANGO_SECRET_KEY','')
 if not SECRET_KEY: raise RuntimeError('Set DJANGO_SECRET_KEY in backend/.env')
-ALLOWED_HOSTS=os.getenv('ALLOWED_HOSTS','localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS=[host.strip() for host in os.getenv('ALLOWED_HOSTS','localhost,127.0.0.1').split(',') if host.strip()]
+if os.getenv('VERCEL'):
+ for host in [os.getenv('VERCEL_URL'),os.getenv('VERCEL_PROJECT_PRODUCTION_URL'),os.getenv('VERCEL_BRANCH_URL'),'dance-theorist.vercel.app']:
+  if host and host not in ALLOWED_HOSTS:ALLOWED_HOSTS.append(host)
+
 INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','corsheaders','rest_framework','publication']
 MIDDLEWARE=['django.middleware.security.SecurityMiddleware','corsheaders.middleware.CorsMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
 ROOT_URLCONF='config.urls'
