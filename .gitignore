@@ -1,0 +1,17 @@
+.env
+.env.local
+.venv/
+node_modules/
+.next/
+__pycache__/
+*.sqlite3
+media/
+.npm-cache/
+*.tsbuildinfo
+.env.*
+!.env.example
+.vercel/
+*.log
+*.py[cod]
+.DS_Store
+coverage/

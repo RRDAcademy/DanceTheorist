@@ -1,0 +1,23 @@
+"""Storage keys remain independent of provider URLs."""
+import os
+from pathlib import Path
+from urllib.request import Request,urlopen
+from urllib.parse import quote
+from django.conf import settings
+class LocalStorage:
+ def put(self,key,data,content_type):
+  path=settings.BASE_DIR/'media'/key;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+ def get(self,key):return (settings.BASE_DIR/'media'/key).read_bytes()
+class SupabaseStorage:
+ def request(self,key,method='GET',data=None,content_type='application/octet-stream'):
+  secret=os.environ['SUPABASE_SECRET_KEY']
+  url=os.environ['SUPABASE_URL'].rstrip('/')+'/storage/v1/object/'+quote(os.environ.get('STORAGE_BUCKET','articles'),safe='')+'/'+quote(key,safe='/')
+  request=Request(url,data=data,method=method,headers={'Authorization':'Bearer '+secret,'apikey':secret,'Content-Type':content_type})
+  with urlopen(request,timeout=20) as response:return response.read()
+ def put(self,key,data,content_type):self.request(key,'POST',data,content_type)
+ def get(self,key):return self.request(key)
+def storage(provider=None):
+ provider=provider or settings.STORAGE_BACKEND
+ if provider=='local':return LocalStorage()
+ if provider=='supabase':return SupabaseStorage()
+ raise ValueError('Unknown storage provider')

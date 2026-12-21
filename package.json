@@ -1,0 +1,1 @@
+{"name":"dance-theorist","private":true,"workspaces":["admin","public"],"scripts":{"dev:admin":"npm run dev -w admin","dev:public":"npm run dev -w public","build":"npm run build --workspaces"}}
