@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from 'react';
 import AuthorAvatar from './AuthorAvatar';
+import Dropdown from './Dropdown';
 
 export type Profile={id:number;username:string;role:string;title:string;first_name:string;middle_name:string;last_name:string;email:string;phone_country:string;phone_number:string;photo_url:string;display_name:string};
 type ProfileDetails=Pick<Profile,'title'|'first_name'|'middle_name'|'last_name'|'email'|'phone_country'|'phone_number'>;
@@ -51,10 +52,7 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
       </div>
       <label>Email<input name="email" type="email" defaultValue={profile.email} autoComplete="email" required/></label>
       <div className="profile-fields">
-        <label>Phone country and calling code<select name="phone_country" value={phoneCountry} onChange={event=>setPhoneCountry(event.target.value)} disabled={!countries.length}>
-          {!countries.length&&<option value={profile.phone_country}>{profile.phone_country==='ZA'?'South Africa (+27)':profile.phone_country}</option>}
-          {countries.map(country=><option key={country.region} value={country.region}>{country.name} ({country.calling_code})</option>)}
-        </select></label>
+        <label>Phone country and calling code<Dropdown ariaLabel="Phone country and calling code" name="phone_country" value={phoneCountry} onChange={setPhoneCountry} disabled={!countries.length} options={!countries.length?[{value:profile.phone_country,label:profile.phone_country==='ZA'?'South Africa (+27)':profile.phone_country}]:countries.map(country=>({value:country.region,label:country.name+' ('+country.calling_code+')'}))}/></label>
         <label>Phone number (optional)<input name="phone_number" type="tel" defaultValue={profile.phone_number} autoComplete="tel" placeholder="Enter your phone number" maxLength={30}/></label>
       </div>
       {countryError&&<p className="error" role="alert">Phone countries could not be loaded. Refresh the page to try again.</p>}
