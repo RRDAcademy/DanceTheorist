@@ -1,7 +1,7 @@
 import {NextRequest} from 'next/server';
 
 export const dynamic='force-dynamic';
-const publicPath=/^(?:articles(?:\/[1-9]\d*)?|stories\/[A-Za-z0-9_-]+|categories|settings|media\/[1-9]\d*|authors\/[1-9]\d*\/photo)$/;
+const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|categories|settings|media\/[1-9]\d*|authors\/[1-9]\d*\/photo)$/;
 
 async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
   const {path}=await params;
@@ -9,7 +9,9 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
   if(route.length>500||!publicPath.test(route))return Response.json({detail:'Not found.'},{status:404});
   const url=new URL(`/api/public/${route}/`,process.env.BACKEND_URL||'http://127.0.0.1:8002');
   const category=request.nextUrl.searchParams.get('category');
-  if(route==='articles'&&category)url.searchParams.set('category',category);
+  if(route==='stories'&&category)url.searchParams.set('category',category);
+  const tag=request.nextUrl.searchParams.get('tag');
+  if(route==='stories'&&tag)url.searchParams.set('tag',tag.slice(0,100));
   try {
     const upstream=await fetch(url,{method:request.method,headers:{Accept:'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
     const headers=new Headers({

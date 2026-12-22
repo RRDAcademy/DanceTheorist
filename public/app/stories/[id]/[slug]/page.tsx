@@ -11,7 +11,7 @@ export default async function Page({params}:{params:Params}) {
   if(!/^[1-9]\d*$/.test(id))notFound();
 
   const response=await fetch(
-    `${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/articles/${encodeURIComponent(id)}/?published=1`,
+    `${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/stories/${encodeURIComponent(id)}/?published=1`,
     {cache:'no-store'},
   );
   if(response.status===404)notFound();
@@ -25,7 +25,6 @@ export default async function Page({params}:{params:Params}) {
 
   return <><PublicNav/><main className="article-page"><article className="public-article">
     <div className="article-title-row"><BackButton/><h1>{article.title}</h1></div>
-    <p>{article.excerpt}</p>
     <ArticleByline article={article}/>
     <ArticleContent article={article}/>
     {article.media?.filter((media:{content_type:string})=>media.content_type==='application/pdf')

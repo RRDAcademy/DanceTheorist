@@ -2,11 +2,27 @@
 import re
 from html import escape
 import bleach
+from bleach.css_sanitizer import CSSSanitizer
 
-TAGS=['p','div','br','h2','h3','strong','b','em','i','blockquote','ul','ol','li','a']
+TAGS=['p','div','br','h2','h3','strong','b','em','i','u','s','span','mark','blockquote','ul','ol','li','a','figure','img','figcaption','hr','section']
 
 def clean_rich_text(value):
- return bleach.clean(value,tags=TAGS,attributes={'a':['href','title']},protocols=['http','https','mailto'],strip=True)
+ def attribute(tag,name,value):
+  if name=='style' and tag in ['p','div','h2','h3','span','mark']:return True
+  if tag=='a' and name=='href':return value.startswith(('/', 'https://','http://','mailto:','tel:')) and not value.startswith('//')
+  if tag=='a' and name=='title':return True
+  if tag=='a' and name=='data-auto-link':return value=='true'
+  if tag=='img' and name=='src':return bool(re.fullmatch(r'/api/(?:public/)?media/[0-9]+/',value))
+  if tag=='img' and name in ['alt','title']:return True
+  if tag=='figure':
+   if name=='data-media-id':return value.isdigit()
+   if name=='data-align':return value in ['left','center','right']
+   if name=='data-size':return value in ['25%','40%','50%','75%','100%']
+  if tag=='section' and name=='class':return value=='document-highlight'
+  return False
+ css=CSSSanitizer(allowed_css_properties=['color','background-color','font-family','font-size','font-weight','font-style','text-decoration','text-align','line-height','margin-left','margin-top','margin-bottom'])
+ cleaned=bleach.clean(value,tags=TAGS,attributes=attribute,protocols=['http','https','mailto','tel'],css_sanitizer=css,strip=True)
+ return re.sub(r'<img\b(?![^>]*\bsrc=)[^>]*>','',cleaned)
 
 def publication_html(value):
  # Older publication settings were plain text. Preserve their line breaks and

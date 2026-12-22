@@ -40,22 +40,26 @@ class ArticleSummarySerializer(ArticleSerializer):
   from .story_preview import story_preview
   return story_preview(obj)
  class Meta(ArticleSerializer.Meta):
-  fields=['id','title','slug','excerpt','opening_text','category','category_name','category_slug','media','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','updated_at']
+  fields=['id','title','slug','opening_text','category','category_name','category_slug','media','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','updated_at']
 
 def published():
  return Article.objects.filter(status='published').select_related('author','category').prefetch_related('media')
 
 @public_read
-def articles(request):
+def stories(request):
  # Only these validated filters affect the cache or query; arbitrary query
  # strings cannot select drafts or create unbounded cache-key variations.
  category=request.query_params.get('category','')
+ tag=request.query_params.get('tag','')[:100]
  if len(category)>100:raise ValidationError('Category is too long.')
  def load():
   queryset=published().defer('references')
   if category:queryset=queryset.filter(category__slug=category)
+  if tag:
+   from django.db.models import Q
+   queryset=queryset.filter(Q(tags__icontains=tag)|Q(body__icontains='#'+tag))
   return ArticleSummarySerializer(queryset,many=True).data
- return Response(cached_public('articles:'+category,load))
+ return Response(cached_public('stories:'+category+':tag:'+tag,load))
 
 @public_read
 def article(request,pk):
@@ -74,13 +78,16 @@ def categories(request):
 def settings(request):
  def load():
   value=PublicationSettings.objects.filter(pk=1).first()
-  return SettingsSerializer(value).data if value else {'about':'','contact_email':''}
+  if not value:return {'about':'','contact_email':''}
+  serializer=SettingsSerializer(value);serializer.fields.pop('media',None);return serializer.data
  return Response(cached_public('settings',load))
 
 @public_read
 def media(request,pk):
  def load():
-  item=get_object_or_404(Media,pk=pk,article__status='published')
+  item=get_object_or_404(Media.objects.select_related('article','publication'),pk=pk)
+  from .images import is_public_media
+  if not is_public_media(item):raise Http404
   return {'data':storage(item.provider).get(item.key),'type':item.content_type,'key':item.key}
  try:value=cached_public(f'media:{pk}',load)
  except OSError:return Response({'detail':'Media temporarily unavailable.'},status=503)

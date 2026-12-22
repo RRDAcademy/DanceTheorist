@@ -19,3 +19,10 @@ def clean_image(file,max_side=2400):
     return output.getvalue()
  except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError,Image.DecompressionBombWarning):
   raise serializers.ValidationError({'file':'Choose a valid PNG, JPEG or WebP image up to 20 megapixels.'})
+
+def is_public_media(item):
+ if item.article_id:return item.article.status=='published'
+ if item.publication_id:
+  import re
+  return bool(re.search(r'src=[\"\']/api/(?:public/)?media/'+str(item.pk)+r'/[\"\']',item.publication.about))
+ return False

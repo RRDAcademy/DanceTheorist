@@ -56,5 +56,5 @@ export default function StoryPreview({text}:{text:string}) {
     return ()=>{active=false;observer.disconnect();cancelAnimationFrame(frame);};
   },[text]);
 
-  return <div className="story-card-preview"><p ref={element} className="story-card-excerpt">{visible}</p></div>;
+  return <div className="story-card-preview"><p ref={element} className="story-card-opening">{visible}</p></div>;
 }

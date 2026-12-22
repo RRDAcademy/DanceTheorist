@@ -41,6 +41,7 @@ export default function Dropdown({options,value,defaultValue,onChange,ariaLabel,
     setOpen(false);
   }
   function keyDown(event:KeyboardEvent<HTMLButtonElement>) {
+    if(event.key==='Tab'&&open){setOpen(false);return}
     if(event.key==='ArrowDown'||event.key==='ArrowUp') {
       event.preventDefault();
       const direction=event.key==='ArrowDown'?1:-1;

@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 
-export function proxy(request:NextRequest) {
+export async function proxy(request:NextRequest) {
   const nonce=Buffer.from(crypto.randomUUID()).toString('base64');
   const dev=process.env.NODE_ENV==='development';
   const policy=[
@@ -19,7 +19,19 @@ export function proxy(request:NextRequest) {
   const headers=new Headers(request.headers);
   headers.set('Content-Security-Policy',policy);
   headers.set('x-nonce',nonce);
-  const response=NextResponse.next({request:{headers}});
+  const login=request.nextUrl.pathname==='/login';
+  let authenticated=false;
+  const session=request.cookies.get('sessionid')?.value;
+  if(session){
+    try{
+      const response=await fetch(new URL('/api/me/',process.env.BACKEND_URL||'http://127.0.0.1:8002'),{headers:{Cookie:'sessionid='+session},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+      authenticated=response.ok;
+    }catch{authenticated=false}
+  }
+  let response:NextResponse;
+  if(!login&&!authenticated){const url=new URL('/login',request.url);url.searchParams.set('next',request.nextUrl.pathname+request.nextUrl.search);response=NextResponse.redirect(url)}
+  else if(login&&authenticated){const next=request.nextUrl.searchParams.get('next');response=NextResponse.redirect(new URL(next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')&&!next.startsWith('/login')?next:'/stories',request.url))}
+  else response=NextResponse.next({request:{headers}});
   response.headers.set('Content-Security-Policy',policy);
   response.headers.set('Cache-Control','private, no-store');
   return response;

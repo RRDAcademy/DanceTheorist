@@ -1,1 +1,16 @@
-{"name":"dance-theorist","private":true,"workspaces":["admin","public"],"scripts":{"dev:admin":"npm run dev -w admin","dev:public":"npm run dev -w public","build":"npm run build --workspaces"}}
+{
+  "name": "dance-theorist",
+  "private": true,
+  "workspaces": [
+    "admin",
+    "public"
+  ],
+  "scripts": {
+    "dev:admin": "npm run dev -w admin",
+    "dev:public": "npm run dev -w public",
+    "build": "npm run build --workspaces",
+    "test:editor": "playwright test tests/smart-editor.spec.cjs --workers=1",
+    "test:renderers": "node --test tests/*.test.cjs",
+    "test:admin-auth": "playwright test tests/admin-auth.spec.cjs --workers=1"
+  }
+}

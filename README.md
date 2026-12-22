@@ -23,7 +23,7 @@ Create a private Supabase Storage bucket. Set STORAGE_BACKEND=supabase, SUPABASE
 
 ## Current implementation
 
-Session login, approved users only, owner/admin roles, immediate publication, drafts and archives, categories, tags, saved-draft preview, public articles/search, About/contact settings, owner-managed accounts, HTML sanitisation, rich text formatting, category pages, slug routes, sitemap, password change, local/Supabase private storage adapters and environment templates.
+Session login, approved users only, owner/admin roles, immediate publication, drafts and archives, categories, tags, saved-draft preview, public stories/search, About/contact settings, owner-managed accounts, HTML sanitisation, rich text formatting, category pages, slug routes, sitemap, password change, local/Supabase private storage adapters and environment templates.
 
 ## Remaining work
 
@@ -31,15 +31,15 @@ Inline image positioning, social sharing image configuration, account recovery w
 
 ## Article layouts and administration
 
-Admin sections have dedicated routes: `/articles`, `/categories`, `/publication`, `/accounts` (owners only), and `/profile` (personal password changes). Article rows open a reading preview before editing. Saves and uploads show a result dialog.
+Admin sections have dedicated routes: `/stories`, `/categories`, `/publication`, `/accounts` (owners only), and `/profile` (personal password changes). Article rows open a reading preview at `/stories/{id}` before editing at `/stories/{id}/edit`. New documents use `/stories/new`. Saved article selection and mode persist on refresh. Saves and uploads show a result dialog.
 
-Articles support an optional ordered layout of text, images, image-beside-text sections, quotations, and highlighted sections. Save an article before uploading its images, then select uploaded images in its layout sections. Sections containing text replace the classic article body. Layouts containing only images or empty text sections retain the article body above the sections. Articles without sections retain the original rendering. Cover images appear in public journal listings. Run migrations to add the article layout field.
+Stories use a single rich HTML document edited with Tiptap. Insert images at the cursor using upload, paste, drop, or the image library. Select an image to adjust its width, text wrapping, caption, description, or cover designation. New images and PDFs stay local until the article or publication is saved. The server stores attachments in the same save operation as the document text. A document with attachments needs body text, while text-only saves are allowed. Text formatting includes font size and family, colours, highlighting, alignment, lists, quotes, links, and undo/redo. Line spacing and paragraph space before/after apply to the current paragraph or selected paragraphs. Tighten removes empty paragraphs and repeated line breaks without changing text, and can be undone. Automatic links support websites, email, phone numbers, and hashtags. Hashtags open a filtered public journal. Both frontends use shared document styling. Backend sanitization restricts image sources to stored media and checks that embedded media belong to the article. Publication’s About editor supports the same inline uploads and image library. Publication images become publicly downloadable after they are included in the saved About content; its upload library stays private. Migration 0007 adds the publication media relationship with an exactly-one-parent constraint. PDF attachments remain separate. Migration 0006 converts legacy body, layouts, and images into the document before removing the old blocks column. Historical migrations are retained for existing installations.
 
 The backend accepts Supabase-exported `POSTGRES_URL_NON_POOLING` or `POSTGRES_URL` when `DATABASE_URL` is unset, and `NEXT_PUBLIC_SUPABASE_URL` when `SUPABASE_URL` is unset. Secret keys belong exclusively in the backend environment. Both modern Supabase secret keys and legacy service-role keys are supported by the storage adapter.
 
 ## Public story links
 
-Public links use `/stories/<article-id>/<slug>`. Articles are looked up by their database ID, so changing a title or slug keeps these links working. An outdated slug redirects permanently to the current URL. Homepage links, category links and sitemap entries use this format. Draft and archived articles remain unavailable publicly. Existing `/stories/<slug>` links redirect while that slug still belongs to the article, and `/articles/<id>` links also redirect to the current story URL. Slug-only links whose slugs were already changed cannot be recovered from the ID because those URLs contain no ID or saved slug history.
+Public links use `/stories/<article-id>/<slug>`. Stories are looked up by their database ID, so changing a title or slug keeps these links working. An outdated slug redirects permanently to the current URL. Homepage links, category links and sitemap entries use this format. Draft and archived stories remain unavailable publicly. Existing `/stories/<slug>` links redirect while that slug still belongs to the article, and `/stories/<id>` links also redirect to the current story URL. Slug-only links whose slugs were already changed cannot be recovered from the ID because those URLs contain no ID or saved slug history.
 
 ## Author profiles and dates
 
@@ -50,3 +50,5 @@ The backend uses Africa/Johannesburg for display dates and times. Article API re
 ## Backend security and caching
 
 Public access uses read-only `/api/public/` endpoints; Django enforces publication status regardless of frontend credentials. Published content is cached in Django and invalidated after committed edits. On Vercel with `DEBUG=false`, Django automatically uses Vercel Runtime Cache with no Redis setup. Sessions and rate limits keep using the database. Local development uses memory; content cache failures fall back to fresh reads. Both frontends enforce nonce-based script policies and never cache private API responses. See [security and caching](docs/security-and-caching.md) for deployment variables, cache failure behavior, tests and the remaining Pillow advisory.
+
+Editor verification uses `npm run test:editor` against the local admin server. The browser tests require a local owner account and the running backend for server-side route checks. Temporary test sessions are created and deleted. Browser content requests are intercepted, so no real stories are created. Install Playwright Chromium on systems without Chrome, or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Renderer tests run with `npm run test:renderers`.

@@ -7,7 +7,6 @@ export type StorySummary={
   id:number;
   title:string;
   slug:string;
-  excerpt:string;
   opening_text?:string;
   author_name?:string;
   author_photo_url?:string;

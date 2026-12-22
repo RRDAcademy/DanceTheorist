@@ -29,7 +29,7 @@ def cached_public(key,load):
  try:
   cache=public_cache()
   generation=cache.generation()
-  cache_key=f'publication:{generation}:{key}' if generation is not None else None
+  cache_key=f'publication:v3:{generation}:{key}' if generation is not None else None
   value=cache.get(cache_key) if cache_key is not None else None
  except Exception:
   logger.exception('Public cache unavailable; loading current published content')

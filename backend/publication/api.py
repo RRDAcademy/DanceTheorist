@@ -72,45 +72,44 @@ class ArticleSerializer(serializers.ModelSerializer):
  category_slug=serializers.CharField(source='category.slug',read_only=True)
  class Meta:
   model=Article
-  fields=['media','id','title','slug','excerpt','body','blocks','references','category','category_name','category_slug','tags','weekly_column','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','updated_at']
-  read_only_fields=['published_at','updated_at']
+  fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','weekly_column','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','created_at','updated_at']
+  read_only_fields=['slug','published_at','created_at','updated_at']
+ def create(self,validated_data):
+  from django.utils.text import slugify
+  from uuid import uuid4
+  # 69 title characters, a hyphen, and a unique 10-character suffix.
+  base=slugify(validated_data['title'])[:69].rstrip('-') or 'story'
+  validated_data['slug']=base+'-'+uuid4().hex[:10]
+  return super().create(validated_data)
  def to_representation(self,instance):
   data=super().to_representation(instance)
   if 'body' in data:data['body']=clean_rich_text(data['body'])
-  if 'blocks' in data:
-   data['blocks']=[{**block,'text':clean_rich_text(block.get('text',''))} if block.get('type') in ['text','split','highlight'] else block for block in data['blocks'] if isinstance(block,dict)]
   return data
  def validate_body(self,value):
   if len(value)>200000:raise serializers.ValidationError('Article body must be under 200,000 characters.')
+  import re
+  if re.search(r'<img\b[^>]*src=[\"\'](?:blob:|data:)',value,re.I):raise serializers.ValidationError('Save the document together with its attached images.')
+  ids={int(pk) for pk in re.findall(r'/api/(?:public/)?media/([0-9]+)/',value)}
+  if ids:
+   valid=set(Media.objects.filter(article=self.instance,pk__in=ids,content_type__startswith='image/').values_list('pk',flat=True)) if self.instance else set()
+   if ids-valid:raise serializers.ValidationError('Choose images uploaded to this article.')
   return clean_rich_text(value)
- def validate_blocks(self,value):
-  if not isinstance(value,list) or len(value)>100:raise serializers.ValidationError('Use up to 100 content blocks.')
-  cleaned=[]
-  for block in value:
-   if not isinstance(block,dict) or block.get('type') not in ['text','image','split','quote','highlight']:raise serializers.ValidationError('Invalid content block.')
-   item={'type':block['type']}
-   for field in ['text','heading']:
-    if not isinstance(block.get(field,''),str):raise serializers.ValidationError('Block text must be a string.')
-    item[field]=block.get(field,'')[:50000]
-   item['text']=self.validate_body(item['text']) if block['type'] in ['text','split','highlight'] else item['text']
-   media_id=block.get('media_id')
-   if media_id is not None:
-    if type(media_id) is not int:raise serializers.ValidationError('Invalid image selection.')
-    if not self.instance or not Media.objects.filter(pk=media_id,article=self.instance,content_type__startswith='image/').exists():raise serializers.ValidationError('Choose an image uploaded to this article.')
-   item['media_id']=media_id
-   item['side']='left' if block.get('side')=='left' else 'right'
-   cleaned.append(item)
-  return cleaned
+ def validate(self,data):
+  from .document_save import require_text
+  body=data.get('body',self.instance.body if self.instance else '')
+  require_text(body,'<img' in body.lower())
+  return data
  def validate_tags(self,value):
   if not isinstance(value,list) or len(value)>50 or any(not isinstance(t,str) or len(t)>100 for t in value):raise serializers.ValidationError('Use a list of tag names.')
   return value
 class ArticleViewSet(viewsets.ModelViewSet):
+ lookup_value_regex='[1-9][0-9]*'
  serializer_class=ArticleSerializer
  def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] and not self.request.user.is_authenticated else [ActiveEditor()]
  def get_queryset(self):
   qs=Article.objects.select_related('author','category').prefetch_related('media')
   if not self.request.user.is_authenticated or self.request.query_params.get('published')=='1':qs=qs.filter(status='published')
-  if q:=self.request.query_params.get('q'):qs=qs.filter(Q(title__icontains=q)|Q(excerpt__icontains=q)|Q(body__icontains=q))
+  if q:=self.request.query_params.get('q'):qs=qs.filter(Q(title__icontains=q)|Q(body__icontains=q))
   if c:=self.request.query_params.get('category'):qs=qs.filter(category__slug=c)
   return qs
  def perform_create(self,serializer):serializer.save(author=self.request.user,published_at=timezone.now() if serializer.validated_data.get('status')=='published' else None)
@@ -160,8 +159,18 @@ class UserViewSet(viewsets.ModelViewSet):
    return super().update(request,*args,**kwargs)
  http_method_names=['get','post','patch','head','options']
 class SettingsSerializer(serializers.ModelSerializer):
- class Meta:model=PublicationSettings;fields=['about','contact_email']
- def validate_about(self,value):return publication_html(value)
+ media=serializers.SerializerMethodField()
+ def get_media(self,obj):return MediaSerializer(obj.media.all(),many=True).data if obj.pk else []
+ class Meta:model=PublicationSettings;fields=['about','contact_email','media']
+ def validate_about(self,value):
+  import re
+  if re.search(r'<img\b[^>]*src=[\"\'](?:blob:|data:)',value,re.I):raise serializers.ValidationError('Save the document together with its attached images.')
+  ids={int(pk) for pk in re.findall(r'/api/(?:public/)?media/([0-9]+)/',value)}
+  valid=set(Media.objects.filter(publication=self.instance,pk__in=ids,content_type__startswith='image/').values_list('pk',flat=True)) if self.instance and self.instance.pk else set()
+  if ids-valid:raise serializers.ValidationError('Choose images uploaded to Publication.')
+  from .document_save import require_text
+  require_text(value,'<img' in value.lower())
+  return publication_html(value)
  def to_representation(self,instance):
   data=super().to_representation(instance)
   data['about']=publication_html(data['about'])
@@ -173,7 +182,9 @@ def settings(request):
  obj,_=PublicationSettings.objects.get_or_create(pk=1)
  if request.method=='PATCH':
   s=SettingsSerializer(obj,data=request.data,partial=True);s.is_valid(raise_exception=True);s.save()
- return Response(SettingsSerializer(obj).data)
+ serializer=SettingsSerializer(obj)
+ if not request.user.is_authenticated:serializer.fields.pop('media',None)
+ return Response(serializer.data)
 
 @api_view(['POST'])
 @throttle_classes([UploadThrottle])
@@ -190,26 +201,36 @@ def upload(request):
   from .images import clean_image
   import io
   data=clean_image(io.BytesIO(data));kind='image/webp';ext='webp'
- try:article=Article.objects.get(pk=request.data.get('article'))
- except (Article.DoesNotExist,ValueError,TypeError):return Response({'detail':'Save the article before uploading.'},status=400)
- is_cover=request.data.get('is_cover')=='true'
+ publication=None;article=None
+ if request.data.get('publication')=='true':
+  if request.data.get('article'):return Response({'detail':'Choose one upload destination.'},status=400)
+  if not kind.startswith('image/'):return Response({'detail':'Choose an image for Publication.'},status=400)
+  publication,_=PublicationSettings.objects.get_or_create(pk=1)
+ else:
+  try:article=Article.objects.get(pk=request.data.get('article'))
+  except (Article.DoesNotExist,ValueError,TypeError):return Response({'detail':'Save the article before uploading.'},status=400)
+ from .document_save import require_text
+ require_text(publication.about if publication else article.body,True)
+ is_cover=bool(article) and request.data.get('is_cover')=='true'
  if is_cover and not kind.startswith('image/'):return Response({'detail':'Choose an image for the article cover.'},status=400)
  key=str(uuid.uuid4())+'.'+ext
  try:storage().put(key,data,kind)
  except Exception:return Response({'detail':'Storage unavailable. Check backend configuration.'},status=503)
  with transaction.atomic():
-  Article.objects.select_for_update().get(pk=article.pk)
+  if article:Article.objects.select_for_update().get(pk=article.pk)
+  else:PublicationSettings.objects.select_for_update().get(pk=publication.pk)
   if is_cover:Media.objects.filter(article=article,is_cover=True).update(is_cover=False)
-  item=Media.objects.create(article=article,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=request.data.get('is_cover')=='true')
+  item=Media.objects.create(article=article,publication=publication,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=is_cover)
  return Response(MediaSerializer(item).data,status=201)
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])
 def media_file(request,pk):
  from django.http import HttpResponse
  from .storage import storage
- try:item=Media.objects.select_related('article').get(pk=pk)
+ try:item=Media.objects.select_related('article','publication').get(pk=pk)
  except Media.DoesNotExist:return Response(status=404)
- if item.article.status!='published' and not request.user.is_authenticated:return Response(status=404)
+ from .images import is_public_media
+ if not request.user.is_authenticated and not is_public_media(item):return Response(status=404)
  try:data=storage(item.provider).get(item.key)
  except Exception:return Response(status=503)
  response=HttpResponse(data,content_type=item.content_type)
@@ -236,3 +257,28 @@ def article_by_slug(request,slug):
  try:article=Article.objects.select_related('category','author').prefetch_related('media').get(slug=slug,status='published')
  except Article.DoesNotExist:return Response(status=404)
  return Response(ArticleSerializer(article).data)
+
+@api_view(['POST'])
+@permission_classes([ActiveEditor])
+def set_cover(request,pk):
+ try:item=Media.objects.get(pk=pk,article__isnull=False,content_type__startswith='image/')
+ except Media.DoesNotExist:return Response({'detail':'Image not found.'},status=404)
+ with transaction.atomic():
+  Article.objects.select_for_update().get(pk=item.article_id)
+  Media.objects.filter(article_id=item.article_id,is_cover=True).update(is_cover=False)
+  item.is_cover=True;item.save(update_fields=['is_cover'])
+ return Response(MediaSerializer(item).data)
+
+@api_view(['POST'])
+@permission_classes([ActiveEditor])
+@throttle_classes([UploadThrottle])
+def save_story(request):
+ from .document_save import save_document
+ return Response(save_document(request))
+
+@api_view(['POST'])
+@permission_classes([ActiveEditor])
+@throttle_classes([UploadThrottle])
+def save_publication(request):
+ from .document_save import save_document
+ return Response(save_document(request,publication=True))

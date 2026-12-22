@@ -22,9 +22,7 @@ class Category(models.Model):
 class Article(models.Model):
  title=models.CharField(max_length=250)
  slug=models.SlugField(unique=True,max_length=250)
- excerpt=models.TextField(blank=True)
  body=models.TextField(blank=True)
- blocks=models.JSONField(default=list,blank=True)
  references=models.TextField(blank=True)
  category=models.ForeignKey(Category,on_delete=models.PROTECT,null=True,blank=True)
  tags=models.JSONField(default=list,blank=True)
@@ -40,7 +38,8 @@ class PublicationSettings(models.Model):
  contact_email=models.EmailField(blank=True)
 
 class Media(models.Model):
- article=models.ForeignKey(Article,on_delete=models.CASCADE,related_name='media')
+ article=models.ForeignKey(Article,on_delete=models.CASCADE,related_name='media',null=True,blank=True)
+ publication=models.ForeignKey(PublicationSettings,on_delete=models.CASCADE,related_name='media',null=True,blank=True)
  provider=models.CharField(max_length=30)
  key=models.CharField(max_length=300)
  name=models.CharField(max_length=250)
@@ -49,3 +48,6 @@ class Media(models.Model):
  caption=models.CharField(max_length=500,blank=True)
  credit=models.CharField(max_length=300,blank=True)
  is_cover=models.BooleanField(default=False)
+
+ class Meta:
+  constraints=[models.CheckConstraint(condition=(models.Q(article__isnull=False,publication__isnull=True)|models.Q(article__isnull=True,publication__isnull=False)),name='media_has_one_parent')]

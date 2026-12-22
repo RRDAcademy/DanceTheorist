@@ -127,7 +127,7 @@ class VercelCacheAPITests(TestCase):
   self.client=APIClient()
 
  def test_cache_hit_avoids_article_queries_and_unpublish_invalidates(self):
-  url=f'/api/public/articles/{self.article.pk}/'
+  url=f'/api/public/stories/{self.article.pk}/'
   self.assertEqual(self.client.get(url).status_code,200)
   with self.assertNumQueries(0):self.assertEqual(self.client.get(url).status_code,200)
   with self.captureOnCommitCallbacks(execute=True):
@@ -142,4 +142,4 @@ class VercelCacheAPITests(TestCase):
 
  def test_controls_do_not_depend_on_runtime_cache_availability(self):
   with patch.object(FakeRuntimeCache,'get',side_effect=OSError('Unavailable')),self.assertLogs('publication.public_cache',level='ERROR'):
-   self.assertEqual(self.client.get(f'/api/public/articles/{self.article.pk}/').status_code,200)
+   self.assertEqual(self.client.get(f'/api/public/stories/{self.article.pk}/').status_code,200)

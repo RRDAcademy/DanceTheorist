@@ -8,3 +8,5 @@ bleach>=6.2,<7
 Pillow>=12,<14
 phonenumbers>=9,<10
 vercel-cache>=0.9,<0.10
+
+tinycss2>=1.4,<2

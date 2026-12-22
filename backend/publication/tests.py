@@ -8,12 +8,12 @@ class PublishingTests(TestCase):
   self.article=Article.objects.create(title='Private draft',slug='private-draft',body='<p>Draft</p>',author=self.owner)
   self.client=APIClient()
  def test_drafts_are_private(self):
-  self.assertEqual(self.client.get('/api/articles/').json(),[])
-  self.assertEqual(self.client.get(f'/api/articles/{self.article.pk}/').status_code,404)
+  self.assertEqual(self.client.get('/api/stories/').json(),[])
+  self.assertEqual(self.client.get(f'/api/stories/{self.article.pk}/').status_code,404)
   self.assertEqual(self.client.get('/api/stories/private-draft/').status_code,404)
  def test_admin_can_publish_and_body_is_sanitized(self):
   self.client.force_authenticate(self.admin)
-  r=self.client.patch(f'/api/articles/{self.article.pk}/',{'status':'published','body':'<p>Hello</p><script>alert(1)</script>'},format='json')
+  r=self.client.patch(f'/api/stories/{self.article.pk}/',{'status':'published','body':'<p>Hello</p><script>alert(1)</script>'},format='json')
   self.assertEqual(r.status_code,200)
   self.assertNotIn('<script',r.json()['body'])
   self.assertIsNotNone(r.json()['published_at'])
@@ -27,7 +27,7 @@ class PublishingTests(TestCase):
   self.assertEqual(self.client.patch(f'/api/users/{self.owner.pk}/',{'is_active':False},format='json').status_code,400)
   self.assertEqual(self.client.patch(f'/api/users/{self.owner.pk}/',{'role':'admin'},format='json').status_code,400)
  def test_anonymous_cannot_write_or_sign_up(self):
-  self.assertIn(self.client.post('/api/articles/',{'title':'Test'}).status_code,[401,403])
+  self.assertIn(self.client.post('/api/stories/',{'title':'Test'}).status_code,[401,403])
   self.assertIn(self.client.post('/api/users/',{'username':'stranger'}).status_code,[401,403])
  def test_login_requires_csrf(self):
   client=Client(enforce_csrf_checks=True)
@@ -69,26 +69,6 @@ class PublishingTests(TestCase):
   f=SimpleUploadedFile('bad.png',b'<html>bad</html>',content_type='image/png')
   self.assertEqual(self.client.post('/api/upload/',{'file':f,'article':self.article.pk},format='multipart').status_code,400)
 
-class ArticleBlockTests(TestCase):
- def setUp(self):
-  self.user=User.objects.create_user(username='block-editor',password='test-long-password')
-  self.article=Article.objects.create(title='Layout',slug='layout',author=self.user)
- def test_block_html_is_sanitized(self):
-  from .api import ArticleSerializer
-  s=ArticleSerializer(self.article,data={'blocks':[{'type':'text','text':'<p>Story</p><script>alert(1)</script>'}]},partial=True)
-  self.assertTrue(s.is_valid(),s.errors)
-  self.assertNotIn('<script>',s.validated_data['blocks'][0]['text'])
- def test_image_from_another_article_is_rejected(self):
-  from .api import ArticleSerializer
-  from .models import Media
-  other=Article.objects.create(title='Other',slug='other',author=self.user)
-  image=Media.objects.create(article=other,provider='local',key='other.png',name='Other',content_type='image/png')
-  s=ArticleSerializer(self.article,data={'blocks':[{'type':'image','media_id':image.pk}]},partial=True)
-  self.assertFalse(s.is_valid())
- def test_unknown_block_type_is_rejected(self):
-  from .api import ArticleSerializer
-  s=ArticleSerializer(self.article,data={'blocks':[{'type':'unknown'}]},partial=True)
-  self.assertFalse(s.is_valid())
 
 class ArticleDeletionTests(TestCase):
  def setUp(self):
@@ -96,7 +76,7 @@ class ArticleDeletionTests(TestCase):
   self.article=Article.objects.create(title='Delete me',slug='delete-me',author=self.user)
   self.client=APIClient()
  def test_anonymous_cannot_delete(self):
-  self.assertIn(self.client.delete(f'/api/articles/{self.article.pk}/').status_code,[403,404])
+  self.assertIn(self.client.delete(f'/api/stories/{self.article.pk}/').status_code,[403,404])
   self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
  def test_deletion_removes_article_media_and_files(self):
   import tempfile
@@ -109,7 +89,7 @@ class ArticleDeletionTests(TestCase):
    for key,kind in [('image.png','image/png'),('file.pdf','application/pdf')]:
     LocalStorage().put(key,b'content',kind)
     Media.objects.create(article=self.article,provider='local',key=key,name=key,content_type=kind)
-   response=self.client.delete(f'/api/articles/{self.article.pk}/')
+   response=self.client.delete(f'/api/stories/{self.article.pk}/')
    self.assertEqual(response.status_code,204)
    self.assertFalse(Article.objects.filter(pk=self.article.pk).exists())
    self.assertFalse(Media.objects.filter(article_id=self.article.pk).exists())
@@ -121,7 +101,7 @@ class ArticleDeletionTests(TestCase):
   Media.objects.create(article=self.article,provider='supabase',key='image.png',name='image',content_type='image/png')
   self.client.force_authenticate(self.user)
   with patch('publication.storage.SupabaseStorage.delete_many',side_effect=OSError):
-   self.assertEqual(self.client.delete(f'/api/articles/{self.article.pk}/').status_code,503)
+   self.assertEqual(self.client.delete(f'/api/stories/{self.article.pk}/').status_code,503)
   self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
   self.assertTrue(Media.objects.filter(article=self.article).exists())
 
@@ -202,7 +182,7 @@ class ProfileAndDateTests(TestCase):
  def test_public_author_info_has_name_but_no_private_contacts(self):
   article=Article.objects.create(title='Public',slug='public',status='published',author=self.user)
   self.client.force_authenticate(None)
-  data=self.client.get(f'/api/articles/{article.pk}/').json()
+  data=self.client.get(f'/api/stories/{article.pk}/').json()
   self.assertEqual(data['author_name'],'Jane Doe')
   self.assertEqual(data['author_photo_url'],'')
   self.assertNotIn('email',data)
@@ -230,7 +210,7 @@ class ProfileAndDateTests(TestCase):
   article=Article.objects.create(title='Date',slug='date',author=self.user)
   now=datetime(2026,12,21,23,30,tzinfo=dt_timezone.utc)
   with patch('publication.api.timezone.now',return_value=now):
-   response=self.client.patch(f'/api/articles/{article.pk}/',{'status':'published','published_at':'1999-01-01T00:00:00Z','published_date':'01/01/1999'},format='json')
+   response=self.client.patch(f'/api/stories/{article.pk}/',{'status':'published','published_at':'1999-01-01T00:00:00Z','published_date':'01/01/1999'},format='json')
   self.assertEqual(response.status_code,200)
   article.refresh_from_db()
   self.assertEqual(article.published_at,now)
@@ -264,3 +244,34 @@ class ProfileAndDateTests(TestCase):
   from django.core.files.uploadedfile import SimpleUploadedFile
   response=self.client.post('/api/profile/photo/',{'photo':SimpleUploadedFile('fake.png',b'<script>test</script>',content_type='image/png')},format='multipart')
   self.assertEqual(response.status_code,400)
+
+class AutomaticSlugTests(TestCase):
+ def setUp(self):
+  self.user=User.objects.create_user(username='slug-editor',password='test-long-password')
+ def test_slug_is_short_and_full_title_is_preserved(self):
+  from .api import ArticleSerializer
+  title='A thoughtful story about dance and education '*5
+  serializer=ArticleSerializer(data={'title':title,'body':'Story'})
+  self.assertTrue(serializer.is_valid(),serializer.errors)
+  article=serializer.save(author=self.user)
+  self.assertEqual(article.title,title.strip())
+  self.assertLessEqual(len(article.slug),80)
+ def test_duplicate_titles_have_distinct_slugs(self):
+  from .api import ArticleSerializer
+  slugs=[]
+  for _ in range(2):
+   serializer=ArticleSerializer(data={'title':'Same title'})
+   self.assertTrue(serializer.is_valid(),serializer.errors)
+   slugs.append(serializer.save(author=self.user).slug)
+  self.assertNotEqual(*slugs)
+ def test_title_edit_and_supplied_slug_preserve_existing_url(self):
+  from .api import ArticleSerializer
+  article=Article.objects.create(title='Original',slug='original-url',author=self.user)
+  serializer=ArticleSerializer(article,data={'title':'Changed','slug':'override'},partial=True)
+  self.assertTrue(serializer.is_valid(),serializer.errors)
+  self.assertEqual(serializer.save().slug,'original-url')
+ def test_non_latin_title_has_valid_fallback_slug(self):
+  from .api import ArticleSerializer
+  serializer=ArticleSerializer(data={'title':'舞蹈'})
+  self.assertTrue(serializer.is_valid(),serializer.errors)
+  self.assertTrue(serializer.save(author=self.user).slug.startswith('story-'))
