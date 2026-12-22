@@ -104,7 +104,13 @@ def comments(request, article_id):
 @api_view(['GET'])
 @permission_classes([ActiveEditor])
 def admin_comments(request):
-    values = StoryComment.objects.select_related('article').order_by('-created_at').values(
+    queryset = StoryComment.objects.select_related('article').order_by('-created_at')
+    article_id = request.query_params.get('article')
+    if article_id:
+        if not article_id.isdigit() or int(article_id) < 1:
+            raise ValidationError({'article': 'Choose a valid story.'})
+        queryset = queryset.filter(article_id=int(article_id))
+    values = queryset.values(
         'id', 'name', 'body', 'created_at', 'article_id', 'article__title', 'article__slug', 'article__status'
     )[:500]
     return Response(list(values))

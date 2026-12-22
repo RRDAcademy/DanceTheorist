@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponse
 from rest_framework import serializers,permissions
+from rest_framework.exceptions import APIException
 from rest_framework.decorators import api_view,permission_classes,throttle_classes
 from rest_framework.response import Response
 from .models import User
@@ -79,21 +80,30 @@ def profile_photo(request):
   key='authors/'+str(uuid.uuid4())+'.jpg'
   try:storage().put(key,data,'image/jpeg')
   except Exception:return Response({'detail':'Photo storage is unavailable. Please try again.'},status=503)
+ old_key='';old_provider='';old_data=None
  try:
   with transaction.atomic():
    user=User.objects.select_for_update().get(pk=request.user.pk)
    old_key,old_provider=user.photo_key,user.photo_provider
+   if old_key:
+    try:
+     old_data=storage(old_provider).get(old_key)
+     storage(old_provider).delete_many([old_key])
+    except Exception:
+     error=APIException('The previous photo could not be permanently removed. Your profile was not changed. Please try again.')
+     error.status_code=503
+     raise error from None
    user.photo_key=key
    user.photo_provider=settings.STORAGE_BACKEND if key else ''
    user.save(update_fields=['photo_key','photo_provider'])
  except Exception:
-  if key and not User.objects.filter(pk=request.user.pk,photo_key=key).exists():
+  if old_key and old_data is not None:
+   try:storage(old_provider).put(old_key,old_data,'image/jpeg')
+   except Exception:pass
+  if key:
    try:storage().delete_many([key])
    except Exception:pass
   raise
- if old_key:
-  try:storage(old_provider).delete_many([old_key])
-  except Exception:pass # The saved profile remains usable if old-file cleanup fails.
  return Response(ProfileSerializer(user).data)
 
 @api_view(['GET'])

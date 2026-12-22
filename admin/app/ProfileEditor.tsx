@@ -22,9 +22,9 @@ const titleOptions=[
   {value:'Adv',label:'Adv'},
 ];
 
-export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Profile;busy:boolean;onSave:(data:ProfileDetails)=>Promise<boolean>;onPhoto:(file:File|null)=>Promise<void>}) {
+export default function ProfileEditor({profile,busy,editingDetails,editingPhoto,onEditingDetailsChange,onEditingPhotoChange,onSave,onPhoto,onPassword}:{profile:Profile;busy:boolean;editingDetails:boolean;editingPhoto:boolean;onEditingDetailsChange:(value:boolean)=>void;onEditingPhotoChange:(value:boolean)=>void;onSave:(data:ProfileDetails)=>Promise<boolean>;onPhoto:(file:File|null)=>Promise<boolean>;onPassword:(data:Record<string,FormDataEntryValue>)=>Promise<boolean>}) {
   const [confirmRemove,setConfirmRemove]=useState(false);
-  const [editingDetails,setEditingDetails]=useState(false);
+  const [editingPassword,setEditingPassword]=useState(false);
   const [countries,setCountries]=useState<Country[]>([]);
   const [countryError,setCountryError]=useState(false);
   const [phoneCountry,setPhoneCountry]=useState(profile.phone_country);
@@ -48,13 +48,12 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
     ?[...titleOptions,{value:profile.title,label:profile.title}]
     :titleOptions;
   const fullName=[profile.title,profile.first_name,profile.middle_name,profile.last_name].filter(Boolean).join(' ')||profile.display_name||profile.username;
-  const phone=[profile.phone_country,profile.phone_number].filter(Boolean).join(' · ');
+  const phone=profile.phone_number?[profile.phone_country,profile.phone_number].filter(Boolean).join(' · '):'';
 
-  return <section className="editor profile-editor"><ConfirmationDialog open={confirmRemove} title="Remove profile photo?" message="Your profile photo will be permanently removed and replaced with the default avatar." confirmLabel="Remove photo" busy={busy} onCancel={()=>setConfirmRemove(false)} onConfirm={()=>{setConfirmRemove(false);void onPhoto(null)}}/><AvatarCropDialog file={cropFile} onCancel={()=>setCropFile(null)} onSave={async file=>{await onPhoto(file);setCropFile(null)}}/>
-    <h2>My profile</h2>
+  return <section className="editor profile-editor"><ConfirmationDialog open={confirmRemove} title="Remove profile photo?" message="Permanently delete your current profile photo? This cannot be undone." confirmLabel="Remove photo" busy={busy} onCancel={()=>setConfirmRemove(false)} onConfirm={async()=>{if(await onPhoto(null)){setConfirmRemove(false);onEditingPhotoChange(false)}}}/><AvatarCropDialog file={cropFile} onCancel={()=>setCropFile(null)} onSave={async file=>{if(await onPhoto(file)){setCropFile(null);onEditingPhotoChange(false)}}}/>
     <p>Username · {profile.username} · {profile.role}</p>
-    <div className="profile-photo"><AuthorAvatar src={profile.photo_url} name={profile.display_name}/><div><strong>Author photo</strong><p>Your name and photo appear beside your stories. Email and phone details stay private.</p></div></div>
-    <div className="profile-photo-upload"><h3>Profile photo</h3><label>Choose a new photo<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)setCropFile(file)}}/></label><p className="field-help">PNG, JPEG or WebP, under 4 MB. You can position and zoom the round crop before saving.</p>{profile.photo_url&&<button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove photo</button>}</div>
+    <div className="profile-photo"><AuthorAvatar src={profile.photo_url} name={profile.display_name}/><strong className="profile-photo-name">{fullName}</strong></div>
+    {editingPhoto&&<div className="profile-photo-upload"><label>{profile.photo_url?'Replace current photo':'Add a profile photo'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)setCropFile(file)}}/></label><p className="field-help">PNG, JPEG or WebP. Drag and zoom the round crop, then save it.</p><div className="profile-photo-edit-actions"><button type="button" className="profile-cancel" disabled={busy} onClick={()=>{onEditingPhotoChange(false);setCropFile(null)}}>Cancel</button>{profile.photo_url&&<button type="button" className="delete-article" disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove current photo</button>}</div></div>}
     {!editingDetails&&<section className="profile-details-view" aria-label="Personal details">
       <h3>Personal details</h3>
       <dl>
@@ -62,13 +61,12 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
         <div><dt>Email</dt><dd>{profile.email||'Not provided'}</dd></div>
         <div><dt>Phone</dt><dd>{phone||'Not provided'}</dd></div>
       </dl>
-      <button type="button" disabled={busy} onClick={()=>setEditingDetails(true)}>Edit details</button>
     </section>}
     {editingDetails&&<>
       <form onSubmit={async event=>{
         event.preventDefault();
         const data=Object.fromEntries(new FormData(event.currentTarget)) as ProfileDetails;
-        if(await onSave(data))setEditingDetails(false);
+        if(await onSave(data))onEditingDetailsChange(false);
       }}>
         <h3>Edit personal details</h3>
         <div className="profile-fields">
@@ -84,8 +82,9 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
         </div>
         {countryError&&<p className="error" role="alert">Phone countries could not be loaded. Refresh the page to try again.</p>}
         <p className="field-help">Choose your country, then enter your local number or full international number.</p>
-        <div className="toolbar"><button disabled={busy||!countries.length}>Save details</button><button type="button" className="profile-cancel" disabled={busy} onClick={()=>{setTitle(profile.title);setPhoneCountry(profile.phone_country);setEditingDetails(false)}}>Cancel</button></div>
+        <div className="toolbar"><button disabled={busy||!countries.length}>Save details</button><button type="button" className="profile-cancel" disabled={busy} onClick={()=>{setTitle(profile.title);setPhoneCountry(profile.phone_country);onEditingDetailsChange(false)}}>Cancel</button></div>
       </form>
     </>}
+    {!editingPassword?<div className="profile-password-action"><button type="button" className="profile-cancel" disabled={busy} onClick={()=>setEditingPassword(true)}>Change password</button></div>:<form className="profile-password-form" onSubmit={async event=>{event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form));if(await onPassword(data)){form.reset();setEditingPassword(false)}}}><h3>Change password</h3><label>Current password<input name="current_password" type="password" required autoComplete="current-password"/></label><label>New password<input name="new_password" type="password" minLength={8} required autoComplete="new-password"/></label><div className="toolbar"><button disabled={busy}>Change password</button><button type="button" className="profile-cancel" disabled={busy} onClick={()=>setEditingPassword(false)}>Cancel</button></div></form>}
   </section>;
 }
