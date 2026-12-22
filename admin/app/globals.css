@@ -101,3 +101,5 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 .data-table-wrap{border:0;border-radius:0;background:transparent}
 .data-table th,.data-table td,.account-table-skeleton th,.account-table-skeleton td{border:0}.data-table tbody tr+tr td,.account-table-skeleton tbody tr+tr td{border-top:0}
 .publication-view{max-width:850px}.publication-view>h2{font-size:25px}.publication-view .article-content{margin:20px 0}.publication-view a{color:#790d20}
+.category-panel{border:0;border-radius:0;background:transparent}
+.category-list li{border:0}
