@@ -48,21 +48,12 @@ class PublishingTests(TestCase):
   self.assertEqual(self.client.get('/api/settings/').json()['about'],markup)
  def test_public_cannot_modify_settings(self):
   self.assertEqual(self.client.patch('/api/settings/',{'about':'Overwrite'},format='json').status_code,403)
- def test_media_remain_private_until_publication(self):
-  import tempfile
-  from django.test import override_settings
+ def test_pdf_upload_is_rejected(self):
   from django.core.files.uploadedfile import SimpleUploadedFile
-  from pathlib import Path
-  with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory),STORAGE_BACKEND='local'):
-   self.client.force_authenticate(self.admin)
-   upload=SimpleUploadedFile('reference.pdf',b'%PDF-1.4\nReference',content_type='application/pdf')
-   response=self.client.post('/api/upload/',{'file':upload,'article':self.article.pk},format='multipart')
-   self.assertEqual(response.status_code,201)
-   url=response.json()['url']
-   self.client.force_authenticate(None)
-   self.assertEqual(self.client.get(url).status_code,404)
-   self.article.status='published';self.article.save()
-   self.assertEqual(self.client.get(url).status_code,200)
+  self.client.force_authenticate(self.admin)
+  pdf=SimpleUploadedFile('reference.pdf',b'%PDF-1.4\nReference',content_type='application/pdf')
+  self.assertEqual(self.client.post('/api/upload/',{'file':pdf,'article':self.article.pk},format='multipart').status_code,400)
+
  def test_uploaded_html_is_rejected(self):
   from django.core.files.uploadedfile import SimpleUploadedFile
   self.client.force_authenticate(self.admin)
@@ -86,7 +77,7 @@ class ArticleDeletionTests(TestCase):
   from .storage import LocalStorage
   self.client.force_authenticate(self.user)
   with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory)):
-   for key,kind in [('image.png','image/png'),('file.pdf','application/pdf')]:
+   for key,kind in [('image.png','image/png')]:
     LocalStorage().put(key,b'content',kind)
     Media.objects.create(article=self.article,provider='local',key=key,name=key,content_type=kind)
    response=self.client.delete(f'/api/stories/{self.article.pk}/')
@@ -94,7 +85,6 @@ class ArticleDeletionTests(TestCase):
    self.assertFalse(Article.objects.filter(pk=self.article.pk).exists())
    self.assertFalse(Media.objects.filter(article_id=self.article.pk).exists())
    self.assertFalse((Path(directory)/'media/image.png').exists())
-   self.assertFalse((Path(directory)/'media/file.pdf').exists())
  def test_storage_failure_keeps_article_for_retry(self):
   from unittest.mock import patch
   from .models import Media

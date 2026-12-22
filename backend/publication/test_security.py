@@ -126,15 +126,15 @@ class SecurityAndCachingTests(TestCase):
   self.assertEqual(len(self.client.get('/api/public/stories/').json()),1)
 
  def test_public_media_never_uses_admin_session_for_draft_access(self):
-  item=Media.objects.create(article=self.draft,provider='local',key='private.pdf',name='private',content_type='application/pdf')
+  item=Media.objects.create(article=self.draft,provider='local',key='private.png',name='private',content_type='image/png')
   self.client.force_authenticate(self.owner)
   self.assertEqual(self.client.get(f'/api/public/media/{item.pk}/').status_code,404)
 
  def test_cached_media_is_removed_when_article_is_unpublished(self):
   with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory)):
    from .storage import storage
-   storage('local').put('published.pdf',b'%PDF-1.4\nDocument','application/pdf')
-   item=Media.objects.create(article=self.published,provider='local',key='published.pdf',name='document',content_type='application/pdf')
+   storage('local').put('published.png',b'image-data','image/png')
+   item=Media.objects.create(article=self.published,provider='local',key='published.png',name='document',content_type='image/png')
    url=f'/api/public/media/{item.pk}/'
    self.assertEqual(self.client.get(url).status_code,200)
    with self.captureOnCommitCallbacks(execute=True):

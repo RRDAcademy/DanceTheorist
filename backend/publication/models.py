@@ -26,7 +26,6 @@ class Article(models.Model):
  references=models.TextField(blank=True)
  category=models.ForeignKey(Category,on_delete=models.PROTECT,null=True,blank=True)
  tags=models.JSONField(default=list,blank=True)
- weekly_column=models.BooleanField(default=False)
  status=models.CharField(max_length=12,choices=[('draft','Draft'),('published','Published'),('archived','Archived')],default='draft')
  author=models.ForeignKey(User,on_delete=models.PROTECT)
  published_at=models.DateTimeField(null=True,blank=True)

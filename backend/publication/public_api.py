@@ -92,8 +92,7 @@ def media(request,pk):
  try:value=cached_public(f'media:{pk}',load)
  except OSError:return Response({'detail':'Media temporarily unavailable.'},status=503)
  response=HttpResponse(value['data'],content_type=value['type'])
- from django.utils.http import content_disposition_header
- response['Content-Disposition']=content_disposition_header(value['type']=='application/pdf',value['key'])
+ response['Content-Disposition']='inline'
  response['Content-Security-Policy']="default-src 'none'; sandbox"
  return response
 

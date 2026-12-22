@@ -27,8 +27,6 @@ export default async function Page({params}:{params:Params}) {
     <div className="article-title-row"><BackButton/><h1>{article.title}</h1></div>
     <ArticleByline article={article}/>
     <ArticleContent article={article}/>
-    {article.media?.filter((media:{content_type:string})=>media.content_type==='application/pdf')
-      .map((media:{id:number;url:string;name:string})=><p key={media.id}><a href={media.url}>Download {media.name}</a></p>)}
     {article.references&&<section><h2>References</h2><p style={{whiteSpace:'pre-wrap'}}>{article.references}</p></section>}
   </article></main></>;
 }

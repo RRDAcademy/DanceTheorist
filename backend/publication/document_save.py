@@ -15,9 +15,9 @@ from .images import clean_image
 
 PENDING_FIGURE=re.compile(r'<figure\b[^>]*\bdata-upload-id=["\']([a-zA-Z0-9-]+)["\'][^>]*>.*?</figure>',re.S|re.I)
 
-def require_text(body,has_attachments):
- if has_attachments and not plain_text(body):
-  raise serializers.ValidationError({'body':'Add body text before saving images or attachments. Captions and the title do not count.'})
+def require_text(body,has_images):
+ if has_images and not plain_text(body):
+  raise serializers.ValidationError({'body':'Add body text before saving images. Captions and the title do not count.'})
 
 def save_document(request,publication=False):
  from .api import ArticleSerializer,SettingsSerializer,MediaSerializer
@@ -30,20 +30,13 @@ def save_document(request,publication=False):
  matches=list(PENDING_FIGURE.finditer(body))
  active={match.group(1) for match in matches}
  image_files={key[6:]:file for key,file in request.FILES.items() if key.startswith('image:')}
- pdf_files=[file for key,file in request.FILES.items() if key.startswith('pdf:')]
  if set(image_files)!=active:raise serializers.ValidationError('A local image is missing. Reattach the image before saving.')
- if len(request.FILES)!=len(image_files)+len(pdf_files):raise serializers.ValidationError('Unrecognised attachment.')
- if publication and pdf_files:raise serializers.ValidationError('Publication supports image attachments.')
- if len(body.encode())+sum(file.size for file in request.FILES.values())>4_000_000:raise serializers.ValidationError('The document and its new attachments must total less than 4 MB. Choose smaller files.')
+ if len(request.FILES)!=len(image_files):raise serializers.ValidationError('Unrecognised attachment.')
+ if len(body.encode())+sum(file.size for file in request.FILES.values())>4_000_000:raise serializers.ValidationError('The document and its new images must total less than 4 MB. Choose smaller files.')
  require_text(body,bool(request.FILES) or bool(re.search(r'<img\b',body,re.I)))
  prepared=[]
  for key,file in request.FILES.items():
-  if key.startswith('image:'):
-   content=clean_image(file);kind='image/webp';extension='webp'
-  else:
-   content=file.read()
-   if not content.startswith(b'%PDF-'):raise serializers.ValidationError('Choose a valid PDF attachment.')
-   kind='application/pdf';extension='pdf'
+  content=clean_image(file);kind='image/webp';extension='webp'
   prepared.append((key,file.name[:250],content,kind,uuid.uuid4().hex+'.'+extension))
  uploaded=[]
  try:
@@ -53,8 +46,7 @@ def save_document(request,publication=False):
     pk=payload.get('id')
     try:instance=Article.objects.select_for_update().get(pk=pk) if pk else None
     except (Article.DoesNotExist,ValueError,TypeError):raise serializers.ValidationError('Article not found.')
-   saved_pdfs=bool(instance and not publication and instance.media.filter(content_type='application/pdf').exists())
-   require_text(body,bool(prepared) or bool(re.search(r'<img\b',body,re.I)) or saved_pdfs)
+   require_text(body,bool(prepared) or bool(re.search(r'<img\b',body,re.I)))
    initial={**payload,field:PENDING_FIGURE.sub('',body)}
    serializer=(SettingsSerializer if publication else ArticleSerializer)(instance,data=initial,partial=bool(instance))
    serializer.is_valid(raise_exception=True)
@@ -69,9 +61,9 @@ def save_document(request,publication=False):
     provider=settings.STORAGE_BACKEND
     uploaded.append((provider,object_key))
     try:storage(provider).put(object_key,content,kind)
-    except Exception:raise APIException('Attachments could not be uploaded. Your document was not saved.') from None
+    except Exception:raise APIException('Images could not be uploaded. Your document was not saved.') from None
     item=Media.objects.create(**({'publication':instance} if publication else {'article':instance}),provider=provider,key=object_key,name=name,content_type=kind)
-    if key.startswith('image:'):resolved[key[6:]]=item
+    resolved[key[6:]]=item
    def replace(match):
     item=resolved[match.group(1)]
     html=re.sub(r'\sdata-upload-id=["\'][^"\']*["\']','',match.group(0),flags=re.I)
@@ -94,5 +86,5 @@ def save_document(request,publication=False):
  except Exception:
   for provider in {provider for provider,_key in uploaded}:
    try:storage(provider).delete_many([key for source,key in uploaded if source==provider])
-   except Exception:logging.getLogger(__name__).exception('Failed to clean up attachments after a failed document save')
+   except Exception:logging.getLogger(__name__).exception('Failed to clean up images after a failed document save')
   raise

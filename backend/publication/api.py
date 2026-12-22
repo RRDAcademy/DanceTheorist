@@ -59,7 +59,8 @@ class MediaSerializer(serializers.ModelSerializer):
  def get_url(self,obj):return '/api/media/'+str(obj.pk)+'/'
  class Meta:model=Media;fields=['id','url','name','content_type','alt','caption','credit','is_cover']
 class ArticleSerializer(serializers.ModelSerializer):
- media=MediaSerializer(many=True,read_only=True)
+ media=serializers.SerializerMethodField()
+ def get_media(self,obj):return MediaSerializer(obj.media.filter(content_type__startswith='image/'),many=True).data
  author_name=serializers.CharField(source='author.get_full_name',read_only=True)
  author_photo_url=serializers.CharField(source='author.photo_url',read_only=True)
  published_date=serializers.SerializerMethodField()
@@ -72,7 +73,7 @@ class ArticleSerializer(serializers.ModelSerializer):
  category_slug=serializers.CharField(source='category.slug',read_only=True)
  class Meta:
   model=Article
-  fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','weekly_column','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','created_at','updated_at']
+  fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','created_at','updated_at']
   read_only_fields=['slug','published_at','created_at','updated_at']
  def create(self,validated_data):
   from django.utils.text import slugify
@@ -95,9 +96,13 @@ class ArticleSerializer(serializers.ModelSerializer):
    if ids-valid:raise serializers.ValidationError('Choose images uploaded to this article.')
   return clean_rich_text(value)
  def validate(self,data):
+  import re
   from .document_save import require_text
   body=data.get('body',self.instance.body if self.instance else '')
   require_text(body,'<img' in body.lower())
+  if 'body' in data:
+   from .story_preview import plain_text
+   data['tags']=list(dict.fromkeys(match.group(1) for match in re.finditer(r'(?<![\w/])#([\w]+)',plain_text(body))))[:50]
   return data
  def validate_tags(self,value):
   if not isinstance(value,list) or len(value)>50 or any(not isinstance(t,str) or len(t)>100 for t in value):raise serializers.ValidationError('Use a list of tag names.')
@@ -160,7 +165,7 @@ class UserViewSet(viewsets.ModelViewSet):
  http_method_names=['get','post','patch','head','options']
 class SettingsSerializer(serializers.ModelSerializer):
  media=serializers.SerializerMethodField()
- def get_media(self,obj):return MediaSerializer(obj.media.all(),many=True).data if obj.pk else []
+ def get_media(self,obj):return MediaSerializer(obj.media.filter(content_type__startswith='image/'),many=True).data if obj.pk else []
  class Meta:model=PublicationSettings;fields=['about','contact_email','media']
  def validate_about(self,value):
   import re
@@ -195,12 +200,11 @@ def upload(request):
  f=request.FILES.get('file')
  if not f or f.size>4_000_000:return Response({'detail':'Choose a file under 4 MB.'},status=400)
  data=f.read()
- if data.startswith(b'%PDF-'):
-  kind='application/pdf';ext='pdf'
- else:
-  from .images import clean_image
-  import io
-  data=clean_image(io.BytesIO(data));kind='image/webp';ext='webp'
+ from .images import clean_image
+ import io
+ try:data=clean_image(io.BytesIO(data))
+ except Exception:return Response({'detail':'Choose a valid image file.'},status=400)
+ kind='image/webp';ext='webp'
  publication=None;article=None
  if request.data.get('publication')=='true':
   if request.data.get('article'):return Response({'detail':'Choose one upload destination.'},status=400)
@@ -227,14 +231,14 @@ def upload(request):
 def media_file(request,pk):
  from django.http import HttpResponse
  from .storage import storage
- try:item=Media.objects.select_related('article','publication').get(pk=pk)
+ try:item=Media.objects.select_related('article','publication').get(pk=pk,content_type__startswith='image/')
  except Media.DoesNotExist:return Response(status=404)
  from .images import is_public_media
  if not request.user.is_authenticated and not is_public_media(item):return Response(status=404)
  try:data=storage(item.provider).get(item.key)
  except Exception:return Response(status=503)
  response=HttpResponse(data,content_type=item.content_type)
- response['Content-Disposition']=('attachment' if item.content_type=='application/pdf' else 'inline')+'; filename="'+item.key+'"'
+ response['Content-Disposition']='inline; filename="'+item.key+'"'
  response['Cache-Control']='private, no-store'
  return response
 

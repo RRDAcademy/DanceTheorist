@@ -5,7 +5,7 @@ if(require('node:fs').existsSync(chrome))test.use({launchOptions:{executablePath
 test('compose formatting, smart links and inline image without changing real stories',async({page})=>{
  const profile={username:'editor',display_name:'Editor',role:'owner',photo_url:'',first_name:'',last_name:''};
  const saves=[];
- let article={id:1,title:'Editor test',slug:'editor-test',body:'<p>Opening paragraph</p>',references:'',category:null,status:'draft',tags:[],weekly_column:false,media:[]};
+ let article={id:1,title:'Editor test',slug:'editor-test',body:'<p>Opening paragraph</p>',references:'',category:null,status:'draft',tags:[],media:[]};
  await page.route('**/api/**',async route=>{
   const url=new URL(route.request().url());const path=url.pathname;let data={};
   if(path==='/api/me/')data=profile;
@@ -35,7 +35,7 @@ test('new story keeps an image local until Save article and removes undone image
   else if(path==='/api/csrf/')data={csrfToken:'test-token'};
   else if(path==='/api/categories/')data=[];
   else if(path==='/api/stories/')data=[];
-  else if(path==='/api/save-story/'){calls.push(route.request().headers()['content-type']||'');saved={id:21,title:'New document',slug:'new-document',body:'<p>Opening text</p><p>Continued text</p><p>Second paragraph</p>',references:'',category:null,status:'draft',tags:[],weekly_column:false,media:[]};data={document:saved,images:{}}
+  else if(path==='/api/save-story/'){calls.push(route.request().headers()['content-type']||'');saved={id:21,title:'New document',slug:'new-document',body:'<p>Opening text</p><p>Continued text</p><p>Second paragraph</p>',references:'',category:null,status:'draft',tags:[],media:[]};data={document:saved,images:{}}
   }
   else if(path.startsWith('/api/media/'))return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aazsAAAAASUVORK5CYII=','base64')});
   return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
@@ -48,7 +48,7 @@ test('new story keeps an image local until Save article and removes undone image
  await page.getByRole('button',{name:'Save article',exact:true}).click();await expect(page.getByRole('dialog',{name:'Success',exact:true})).toBeVisible();expect(calls).toHaveLength(1);expect(calls[0]).toContain('multipart/form-data');expect(saved.status).toBe('draft');expect(saved.body).toContain('Opening text');
 });
 test('selected words become a saved hyperlink with editable display text',async({page})=>{
- let article={id:1,title:'Portfolio link',slug:'portfolio-link',body:'<p>See My Portfolio</p>',references:'',category:null,status:'draft',tags:[],weekly_column:false,media:[]};
+ let article={id:1,title:'Portfolio link',slug:'portfolio-link',body:'<p>See My Portfolio</p>',references:'',category:null,status:'draft',tags:[],media:[]};
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname;let data={};
   if(path==='/api/me/')data={username:'editor',display_name:'Editor',role:'owner',photo_url:''};
