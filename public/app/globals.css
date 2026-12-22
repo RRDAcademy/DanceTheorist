@@ -30,6 +30,8 @@ main.homepage .toolbar>h2{margin-right:auto}
 .publication-footer .banner-introduction{padding:0;border:0}
 
 article figure img{display:block;border-radius:16px}
+.rich-document figure{box-sizing:border-box;max-width:100%}.rich-document figure img{display:block;width:100%;max-width:100%;height:auto;border-radius:8px}.rich-document figure[data-size="25%"]{width:25%}.rich-document figure[data-size="40%"]{width:40%}.rich-document figure[data-size="50%"]{width:50%}.rich-document figure[data-size="75%"]{width:75%}.rich-document figure[data-size="100%"]{width:100%}.rich-document figure[data-align="left"]{float:left;margin:0.25rem 1.25rem 0.75rem 0}.rich-document figure[data-align="right"]{float:right;margin:0.25rem 0 0.75rem 1.25rem}.rich-document figure[data-align="center"]{float:none;clear:both;margin:1.25rem auto}
+@media(max-width:600px){.rich-document figure[data-align="left"],.rich-document figure[data-align="right"]{float:none;width:100%;margin:1.1rem auto}}
 
 .publication-content{white-space:pre-wrap;overflow-wrap:anywhere}.publication-content blockquote{border-left:3px solid #790d20;margin-left:0;padding-left:24px}
 
