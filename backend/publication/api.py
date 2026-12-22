@@ -1,4 +1,4 @@
-import bleach
+from .rich_text import clean_rich_text,publication_html
 from django.contrib.auth import authenticate,login,logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -7,28 +7,40 @@ from django.db.models import Q
 from django.middleware.csrf import get_token
 from django.http import JsonResponse
 from django.utils import timezone
+from zoneinfo import ZoneInfo
 from django.views.decorators.http import require_POST
 from rest_framework import serializers,viewsets,permissions
 from rest_framework.decorators import api_view,permission_classes,throttle_classes
 from rest_framework.response import Response
 from rest_framework.exceptions import APIException
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle,UserRateThrottle
+from .security import ActiveEditor,UploadThrottle
 from .models import User,Category,Article,PublicationSettings,Media
-class LoginThrottle(AnonRateThrottle): scope='login'
+class PasswordThrottle(UserRateThrottle): scope='password'
 def csrf(request): return JsonResponse({'csrfToken':get_token(request)})
 # Plain Django views retain CSRF validation, including anonymous login.
 @require_POST
 def sign_in(request):
  import json
  from django.core.cache import cache
- key='login:'+request.META.get('REMOTE_ADDR','unknown')
- attempts=cache.get(key,0)
- if attempts>=10:return JsonResponse({'detail':'Too many attempts. Try again later.'},status=429)
- cache.set(key,attempts+1,600)
  try:data=json.loads(request.body)
  except ValueError:return JsonResponse({'detail':'Invalid JSON'},status=400)
  if not isinstance(data,dict):return JsonResponse({'detail':'Invalid JSON object'},status=400)
- user=authenticate(request,username=data.get('username'),password=data.get('password'))
+ username=data.get('username');password=data.get('password')
+ if not isinstance(username,str) or not isinstance(password,str) or len(username)>150 or len(password)>4096:return JsonResponse({'detail':'Enter a valid username and password.'},status=400)
+ from hashlib import sha256
+ address=request.META.get('REMOTE_ADDR','unknown')
+ identity=sha256(username.casefold().encode()).hexdigest()
+ # A proxy's shared IP must not put every administrator in one small bucket.
+ for key,limit in [('login-ip:'+address,100),('login-user:'+address+':'+identity,10)]:
+  try:
+   cache.add(key,0,600)
+   try:attempts=cache.incr(key)
+   except ValueError:
+    cache.set(key,1,600);attempts=1
+  except Exception:return JsonResponse({'detail':'Sign-in is temporarily unavailable. Please try again.'},status=503)
+  if attempts>limit:return JsonResponse({'detail':'Too many attempts. Try again later.'},status=429)
+ user=authenticate(request,username=username,password=password)
  if user is None:return JsonResponse({'detail':'Invalid credentials'},status=400)
  login(request,user)
  return JsonResponse({'username':user.username,'role':user.role})
@@ -37,7 +49,9 @@ def sign_out(request):
  logout(request)
  return JsonResponse({'ok':True})
 @api_view(['GET'])
-def me(request):return Response({'username':request.user.username,'role':request.user.role})
+def me(request):
+ from .profiles import ProfileSerializer
+ return Response(ProfileSerializer(request.user).data)
 class CategorySerializer(serializers.ModelSerializer):
  class Meta:model=Category;fields=['id','name','slug']
 class MediaSerializer(serializers.ModelSerializer):
@@ -47,13 +61,28 @@ class MediaSerializer(serializers.ModelSerializer):
 class ArticleSerializer(serializers.ModelSerializer):
  media=MediaSerializer(many=True,read_only=True)
  author_name=serializers.CharField(source='author.get_full_name',read_only=True)
+ author_photo_url=serializers.CharField(source='author.photo_url',read_only=True)
+ published_date=serializers.SerializerMethodField()
+ published_time=serializers.SerializerMethodField()
+ display_timezone=serializers.SerializerMethodField()
+ def get_published_date(self,obj):return timezone.localtime(obj.published_at,ZoneInfo('Africa/Johannesburg')).strftime('%d/%m/%Y') if obj.published_at else None
+ def get_published_time(self,obj):return timezone.localtime(obj.published_at,ZoneInfo('Africa/Johannesburg')).strftime('%H:%M') if obj.published_at else None
+ def get_display_timezone(self,obj):return 'Africa/Johannesburg'
  category_name=serializers.CharField(source='category.name',read_only=True)
  category_slug=serializers.CharField(source='category.slug',read_only=True)
  class Meta:
   model=Article
-  fields=['media','id','title','slug','excerpt','body','blocks','references','category','category_name','category_slug','tags','weekly_column','status','author_name','published_at','updated_at']
+  fields=['media','id','title','slug','excerpt','body','blocks','references','category','category_name','category_slug','tags','weekly_column','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','updated_at']
   read_only_fields=['published_at','updated_at']
- def validate_body(self,value):return bleach.clean(value,tags=['p','br','h2','h3','strong','em','blockquote','ul','ol','li','a'],attributes={'a':['href','title']},strip=True)
+ def to_representation(self,instance):
+  data=super().to_representation(instance)
+  if 'body' in data:data['body']=clean_rich_text(data['body'])
+  if 'blocks' in data:
+   data['blocks']=[{**block,'text':clean_rich_text(block.get('text',''))} if block.get('type') in ['text','split','highlight'] else block for block in data['blocks'] if isinstance(block,dict)]
+  return data
+ def validate_body(self,value):
+  if len(value)>200000:raise serializers.ValidationError('Article body must be under 200,000 characters.')
+  return clean_rich_text(value)
  def validate_blocks(self,value):
   if not isinstance(value,list) or len(value)>100:raise serializers.ValidationError('Use up to 100 content blocks.')
   cleaned=[]
@@ -73,17 +102,13 @@ class ArticleSerializer(serializers.ModelSerializer):
    cleaned.append(item)
   return cleaned
  def validate_tags(self,value):
-  if not isinstance(value,list) or any(not isinstance(t,str) for t in value):raise serializers.ValidationError('Use a list of tag names.')
+  if not isinstance(value,list) or len(value)>50 or any(not isinstance(t,str) or len(t)>100 for t in value):raise serializers.ValidationError('Use a list of tag names.')
   return value
 class ArticleViewSet(viewsets.ModelViewSet):
  serializer_class=ArticleSerializer
- def finalize_response(self,request,response,*args,**kwargs):
-  response=super().finalize_response(request,response,*args,**kwargs)
-  response['Cache-Control']='no-store'
-  return response
- def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] and not self.request.user.is_authenticated else [permissions.IsAuthenticated()]
+ def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] and not self.request.user.is_authenticated else [ActiveEditor()]
  def get_queryset(self):
-  qs=Article.objects.select_related('author','category')
+  qs=Article.objects.select_related('author','category').prefetch_related('media')
   if not self.request.user.is_authenticated or self.request.query_params.get('published')=='1':qs=qs.filter(status='published')
   if q:=self.request.query_params.get('q'):qs=qs.filter(Q(title__icontains=q)|Q(excerpt__icontains=q)|Q(body__icontains=q))
   if c:=self.request.query_params.get('category'):qs=qs.filter(category__slug=c)
@@ -107,9 +132,9 @@ class ArticleViewSet(viewsets.ModelViewSet):
    article.delete()
 class CategoryViewSet(viewsets.ModelViewSet):
  queryset=Category.objects.all();serializer_class=CategorySerializer
- def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] else [permissions.IsAuthenticated()]
+ def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] else [ActiveEditor()]
 class OwnerOnly(permissions.BasePermission):
- def has_permission(self,request,view):return request.user.is_authenticated and request.user.role=='owner'
+ def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'
 class UserSerializer(serializers.ModelSerializer):
  password=serializers.CharField(write_only=True,required=False)
  class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','password']
@@ -136,16 +161,22 @@ class UserViewSet(viewsets.ModelViewSet):
  http_method_names=['get','post','patch','head','options']
 class SettingsSerializer(serializers.ModelSerializer):
  class Meta:model=PublicationSettings;fields=['about','contact_email']
+ def validate_about(self,value):return publication_html(value)
+ def to_representation(self,instance):
+  data=super().to_representation(instance)
+  data['about']=publication_html(data['about'])
+  return data
 @api_view(['GET','PATCH'])
 @permission_classes([permissions.AllowAny])
 def settings(request):
- if request.method=='PATCH' and not request.user.is_authenticated:return Response(status=403)
+ if request.method=='PATCH' and not ActiveEditor().has_permission(request,None):return Response(status=403)
  obj,_=PublicationSettings.objects.get_or_create(pk=1)
  if request.method=='PATCH':
   s=SettingsSerializer(obj,data=request.data,partial=True);s.is_valid(raise_exception=True);s.save()
  return Response(SettingsSerializer(obj).data)
 
 @api_view(['POST'])
+@throttle_classes([UploadThrottle])
 def upload(request):
  import uuid
  from django.conf import settings as config
@@ -153,12 +184,12 @@ def upload(request):
  f=request.FILES.get('file')
  if not f or f.size>4_000_000:return Response({'detail':'Choose a file under 4 MB.'},status=400)
  data=f.read()
- # Accept known binary formats only. SVG and HTML are intentionally unsupported.
- if data.startswith(b'\x89PNG\r\n\x1a\n'):kind='image/png';ext='png'
- elif data.startswith(b'\xff\xd8\xff'):kind='image/jpeg';ext='jpg'
- elif data.startswith(b'%PDF-'):kind='application/pdf';ext='pdf'
- elif data.startswith(b'RIFF') and data[8:12]==b'WEBP':kind='image/webp';ext='webp'
- else:return Response({'detail':'Choose a PNG, JPEG, WebP or PDF.'},status=400)
+ if data.startswith(b'%PDF-'):
+  kind='application/pdf';ext='pdf'
+ else:
+  from .images import clean_image
+  import io
+  data=clean_image(io.BytesIO(data));kind='image/webp';ext='webp'
  try:article=Article.objects.get(pk=request.data.get('article'))
  except (Article.DoesNotExist,ValueError,TypeError):return Response({'detail':'Save the article before uploading.'},status=400)
  is_cover=request.data.get('is_cover')=='true'
@@ -187,10 +218,13 @@ def media_file(request,pk):
  return response
 
 @api_view(['POST'])
+@throttle_classes([PasswordThrottle])
 def change_password(request):
  from django.contrib.auth import update_session_auth_hash
+ if not isinstance(request.data.get('current_password'),str) or not isinstance(request.data.get('new_password'),str):return Response({'detail':'Enter your current and new passwords.'},status=400)
  if not request.user.check_password(request.data.get('current_password','')):return Response({'detail':'Current password is incorrect.'},status=400)
  password=request.data.get('new_password','')
+ if len(password)>4096 or len(request.data['current_password'])>4096:return Response({'detail':'Password is too long.'},status=400)
  try:validate_password(password,request.user)
  except ValidationError as e:return Response({'detail':e.messages},status=400)
  request.user.set_password(password);request.user.save();update_session_auth_hash(request,request.user)
@@ -199,6 +233,6 @@ def change_password(request):
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])
 def article_by_slug(request,slug):
- try:article=Article.objects.select_related('category','author').get(slug=slug,status='published')
+ try:article=Article.objects.select_related('category','author').prefetch_related('media').get(slug=slug,status='published')
  except Article.DoesNotExist:return Response(status=404)
  return Response(ArticleSerializer(article).data)

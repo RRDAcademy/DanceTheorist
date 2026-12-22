@@ -6,6 +6,16 @@ class User(AbstractUser):
   OWNER='owner','Owner'
   ADMIN='admin','Admin'
  role=models.CharField(max_length=10,choices=Role.choices,default=Role.ADMIN)
+ title=models.CharField(max_length=30,blank=True)
+ middle_name=models.CharField(max_length=150,blank=True)
+ phone_country=models.CharField(max_length=2,default='ZA')
+ phone_number=models.CharField(max_length=30,blank=True)
+ photo_key=models.CharField(max_length=250,blank=True)
+ photo_provider=models.CharField(max_length=20,blank=True)
+ def get_full_name(self):
+  return ' '.join(part.strip() for part in [self.title,self.first_name,self.middle_name,self.last_name] if part.strip()) or self.username
+ def photo_url(self):
+  return f'/api/authors/{self.pk}/photo/?v={self.photo_key}' if self.photo_key else ''
 class Category(models.Model):
  name=models.CharField(max_length=100,unique=True)
  slug=models.SlugField(unique=True)

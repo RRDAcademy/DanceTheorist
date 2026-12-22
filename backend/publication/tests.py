@@ -38,6 +38,14 @@ class PublishingTests(TestCase):
   response=client.post('/api/login/',data={'username':'owner','password':'test-long-password'},content_type='application/json',HTTP_X_CSRFTOKEN=token)
   self.assertEqual(response.status_code,200)
   self.assertEqual(client.get('/api/me/').json()['role'],'owner')
+ def test_editor_can_save_publication_formatting_for_public_readers(self):
+  self.client.force_authenticate(self.admin)
+  markup='<h2>About us</h2><p><b>Dance</b> &amp; teaching</p><ul><li>Ideas</li></ul>'
+  response=self.client.patch('/api/settings/',{'about':markup},format='json')
+  self.assertEqual(response.status_code,200)
+  self.assertEqual(response.json()['about'],markup)
+  self.client.force_authenticate(None)
+  self.assertEqual(self.client.get('/api/settings/').json()['about'],markup)
  def test_public_cannot_modify_settings(self):
   self.assertEqual(self.client.patch('/api/settings/',{'about':'Overwrite'},format='json').status_code,403)
  def test_media_remain_private_until_publication(self):
@@ -116,3 +124,143 @@ class ArticleDeletionTests(TestCase):
    self.assertEqual(self.client.delete(f'/api/articles/{self.article.pk}/').status_code,503)
   self.assertTrue(Article.objects.filter(pk=self.article.pk).exists())
   self.assertTrue(Media.objects.filter(article=self.article).exists())
+
+class RichTextTests(TestCase):
+ def test_publication_preserves_legacy_plain_text(self):
+  from .api import SettingsSerializer
+  from .models import PublicationSettings
+  value='Dance & teaching\nIdeas < movement > practice'
+  instance=PublicationSettings(about=value)
+  html=SettingsSerializer(instance).data['about']
+  self.assertEqual(html,'<p>Dance &amp; teaching<br>Ideas &lt; movement &gt; practice</p>')
+  serializer=SettingsSerializer(instance,data={'about':html},partial=True)
+  self.assertTrue(serializer.is_valid(),serializer.errors)
+  instance.about=serializer.validated_data['about']
+  self.assertEqual(SettingsSerializer(instance).data['about'],html)
+
+ def test_editors_preserve_formatting_and_remove_unsafe_html(self):
+  from .api import ArticleSerializer,SettingsSerializer
+  from .models import PublicationSettings
+  markup='<h2>Ideas</h2><p><b>Bold</b> and <i>italic</i></p><ol><li>First</li></ol><blockquote>Quote</blockquote><div>New line</div><a href="https://example.com">Source</a>'
+  unsafe=markup+'<p onclick="alert(1)">Text<img src=x onerror="alert(1)"><a href="javascript:alert(1)">Bad link</a><script>alert(1)</script></p>'
+  for field,serializer in [
+   ('body',ArticleSerializer(data={'body':unsafe},partial=True)),
+   ('about',SettingsSerializer(PublicationSettings(),data={'about':unsafe},partial=True)),
+  ]:
+   with self.subTest(field=field):
+    self.assertTrue(serializer.is_valid(),serializer.errors)
+    html=serializer.validated_data[field]
+    self.assertIn(markup,html)
+    for forbidden in ['onclick','onerror','javascript:','<script','<img']:
+     self.assertNotIn(forbidden,html)
+
+ def test_publication_serialization_sanitizes_existing_markup(self):
+  from .api import SettingsSerializer
+  from .models import PublicationSettings
+  instance=PublicationSettings(about='<p onclick="alert(1)">Hello <b>reader</b></p><script>alert(1)</script>')
+  html=SettingsSerializer(instance).data['about']
+  self.assertIn('<b>reader</b>',html)
+  self.assertNotIn('onclick',html)
+  self.assertNotIn('<script',html)
+
+class ProfileAndDateTests(TestCase):
+ def setUp(self):
+  self.user=User.objects.create_user(username='writer',password='test-long-password',first_name='Jane',last_name='Doe',email='jane@example.com')
+  self.client=APIClient()
+  self.client.force_authenticate(self.user)
+
+ def test_profile_updates_names_and_normalizes_international_phone(self):
+  response=self.client.patch('/api/profile/',{'title':'Dr','first_name':'Jane','middle_name':'Mary','last_name':'Doe','email':'jane@example.com','phone_country':'ZA','phone_number':'082 123 4567','role':'owner'},format='json')
+  self.assertEqual(response.status_code,200)
+  self.assertEqual(response.json()['display_name'],'Dr Jane Mary Doe')
+  self.assertEqual(response.json()['phone_number'],'+27821234567')
+  self.user.refresh_from_db()
+  self.assertEqual(self.user.role,'admin')
+  self.assertEqual(self.client.get('/api/me/').json()['display_name'],'Dr Jane Mary Doe')
+
+ def test_invalid_phone_and_empty_required_details_are_rejected(self):
+  for data in [{'phone_number':'123','phone_country':'ZA'},{'phone_country':'XX'},{'first_name':''},{'last_name':''},{'email':'not-an-email'}]:
+   with self.subTest(data=data):
+    self.assertEqual(self.client.patch('/api/profile/',data,format='json').status_code,400)
+
+ def test_profiles_are_private_and_self_only(self):
+  other=User.objects.create_user(username='other')
+  response=self.client.patch('/api/profile/',{'id':other.pk,'first_name':'Updated'},format='json')
+  self.assertEqual(response.status_code,200)
+  self.user.refresh_from_db();other.refresh_from_db()
+  self.assertEqual(self.user.first_name,'Updated')
+  self.assertEqual(other.first_name,'')
+  self.client.force_authenticate(None)
+  self.assertIn(self.client.get('/api/profile/').status_code,[401,403])
+  self.assertIn(self.client.post('/api/profile/photo/').status_code,[401,403])
+
+ def test_phone_countries_include_south_africa_and_other_countries(self):
+  countries=self.client.get('/api/phone-countries/').json()
+  self.assertIn({'region':'ZA','calling_code':'+27'},countries)
+  self.assertIn({'region':'GB','calling_code':'+44'},countries)
+
+ def test_public_author_info_has_name_but_no_private_contacts(self):
+  article=Article.objects.create(title='Public',slug='public',status='published',author=self.user)
+  self.client.force_authenticate(None)
+  data=self.client.get(f'/api/articles/{article.pk}/').json()
+  self.assertEqual(data['author_name'],'Jane Doe')
+  self.assertEqual(data['author_photo_url'],'')
+  self.assertNotIn('email',data)
+  self.assertNotIn('phone_number',data)
+  self.assertNotIn('jane@example.com',str(data))
+
+ def test_missing_names_fall_back_to_username(self):
+  self.user.first_name='';self.user.last_name=''
+  self.assertEqual(self.user.get_full_name(),'writer')
+
+ def test_backend_formats_johannesburg_date_across_midnight(self):
+  from datetime import datetime,timezone as dt_timezone
+  from django.utils import timezone
+  from .api import ArticleSerializer
+  article=Article.objects.create(title='Date',slug='date',author=self.user,published_at=datetime(2026,12,21,23,30,tzinfo=dt_timezone.utc))
+  with timezone.override('Pacific/Honolulu'):
+   data=ArticleSerializer(article).data
+  self.assertEqual(data['published_date'],'22/12/2026')
+  self.assertEqual(data['published_time'],'01:30')
+  self.assertEqual(data['display_timezone'],'Africa/Johannesburg')
+
+ def test_client_cannot_supply_publication_timestamps(self):
+  from datetime import datetime,timezone as dt_timezone
+  from unittest.mock import patch
+  article=Article.objects.create(title='Date',slug='date',author=self.user)
+  now=datetime(2026,12,21,23,30,tzinfo=dt_timezone.utc)
+  with patch('publication.api.timezone.now',return_value=now):
+   response=self.client.patch(f'/api/articles/{article.pk}/',{'status':'published','published_at':'1999-01-01T00:00:00Z','published_date':'01/01/1999'},format='json')
+  self.assertEqual(response.status_code,200)
+  article.refresh_from_db()
+  self.assertEqual(article.published_at,now)
+  self.assertEqual(response.json()['published_date'],'22/12/2026')
+  self.assertTrue(response.json()['published_at'].endswith('+02:00'))
+
+ def test_profile_photo_upload_public_read_and_removal(self):
+  import io,tempfile
+  from pathlib import Path
+  from PIL import Image
+  from django.test import override_settings
+  from django.core.files.uploadedfile import SimpleUploadedFile
+  with tempfile.TemporaryDirectory() as directory,override_settings(BASE_DIR=Path(directory),STORAGE_BACKEND='local'):
+   image=io.BytesIO();Image.new('RGB',(800,600),'red').save(image,format='PNG')
+   response=self.client.post('/api/profile/photo/',{'photo':SimpleUploadedFile('face.png',image.getvalue(),content_type='image/png')},format='multipart')
+   self.assertEqual(response.status_code,200)
+   url=response.json()['photo_url']
+   self.assertTrue(url.startswith(f'/api/authors/{self.user.pk}/photo/'))
+   self.client.force_authenticate(None)
+   photo=self.client.get(url)
+   self.assertEqual(photo.status_code,200)
+   with Image.open(io.BytesIO(photo.content)) as result:
+    self.assertEqual(result.format,'JPEG')
+    self.assertLessEqual(max(result.size),512)
+   self.client.force_authenticate(self.user)
+   self.assertEqual(self.client.delete('/api/profile/photo/').json()['photo_url'],'')
+   self.assertEqual(self.client.get(url).status_code,404)
+   self.assertEqual(list((Path(directory)/'media/authors').iterdir()),[])
+
+ def test_profile_photo_rejects_non_images(self):
+  from django.core.files.uploadedfile import SimpleUploadedFile
+  response=self.client.post('/api/profile/photo/',{'photo':SimpleUploadedFile('fake.png',b'<script>test</script>',content_type='image/png')},format='multipart')
+  self.assertEqual(response.status_code,400)

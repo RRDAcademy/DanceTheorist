@@ -6,11 +6,16 @@ from urllib.request import Request,urlopen
 from urllib.parse import quote
 from django.conf import settings
 class LocalStorage:
+ def path(self,key):
+  root=(settings.BASE_DIR/'media').resolve()
+  path=(root/key).resolve()
+  if not path.is_relative_to(root) or path==root:raise ValueError('Invalid storage key')
+  return path
  def put(self,key,data,content_type):
-  path=settings.BASE_DIR/'media'/key;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
- def get(self,key):return (settings.BASE_DIR/'media'/key).read_bytes()
+  path=self.path(key);path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+ def get(self,key):return self.path(key).read_bytes()
  def delete_many(self,keys):
-  for key in keys:(settings.BASE_DIR/'media'/key).unlink(missing_ok=True)
+  for key in keys:self.path(key).unlink(missing_ok=True)
 class SupabaseStorage:
  def request(self,key,method='GET',data=None,content_type='application/octet-stream'):
   secret=os.environ['SUPABASE_SECRET_KEY']

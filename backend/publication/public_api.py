@@ -1,0 +1,101 @@
+"""Read-only public endpoints. Cookies and admin sessions cannot broaden access."""
+from functools import wraps
+from django.http import Http404,HttpResponse
+from django.shortcuts import get_object_or_404
+from rest_framework import permissions,serializers
+from rest_framework.decorators import api_view,authentication_classes,permission_classes,throttle_classes
+from rest_framework.exceptions import ValidationError,APIException
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from django.core.cache import caches
+from .models import Article,Category,Media,PublicationSettings,User
+from .api import ArticleSerializer,CategorySerializer,MediaSerializer,SettingsSerializer
+from .public_cache import cached_public,logger
+from .storage import storage
+
+class PublicThrottle(AnonRateThrottle):
+ scope='public'
+ @property
+ def cache(self):return caches['default']
+ def allow_request(self,request,view):
+  try:return super().allow_request(request,view)
+  except Exception:
+   logger.exception('Public rate-limit storage unavailable')
+   error=APIException('The journal is temporarily unavailable. Please try again.');error.status_code=503
+   raise error from None
+
+def public_read(view):
+ @wraps(view)
+ def response(request,*args,**kwargs):
+  result=view(request,*args,**kwargs)
+  # Django owns freshness. Browsers, frontends and CDNs must not retain copies.
+  result['Cache-Control']='no-store'
+  result['X-Content-Type-Options']='nosniff'
+  return result
+ return api_view(['GET','HEAD'])(authentication_classes([])(permission_classes([permissions.AllowAny])(throttle_classes([PublicThrottle])(response))))
+
+class ArticleSummarySerializer(ArticleSerializer):
+ opening_text=serializers.SerializerMethodField()
+ def get_opening_text(self,obj):
+  from .story_preview import story_preview
+  return story_preview(obj)
+ class Meta(ArticleSerializer.Meta):
+  fields=['id','title','slug','excerpt','opening_text','category','category_name','category_slug','media','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','updated_at']
+
+def published():
+ return Article.objects.filter(status='published').select_related('author','category').prefetch_related('media')
+
+@public_read
+def articles(request):
+ # Only these validated filters affect the cache or query; arbitrary query
+ # strings cannot select drafts or create unbounded cache-key variations.
+ category=request.query_params.get('category','')
+ if len(category)>100:raise ValidationError('Category is too long.')
+ def load():
+  queryset=published().defer('references')
+  if category:queryset=queryset.filter(category__slug=category)
+  return ArticleSummarySerializer(queryset,many=True).data
+ return Response(cached_public('articles:'+category,load))
+
+@public_read
+def article(request,pk):
+ return Response(cached_public(f'article:{pk}',lambda:ArticleSerializer(get_object_or_404(published(),pk=pk)).data))
+
+@public_read
+def story(request,slug):
+ if len(slug)>250:raise Http404
+ return Response(cached_public('slug:'+slug,lambda:ArticleSerializer(get_object_or_404(published(),slug=slug)).data))
+
+@public_read
+def categories(request):
+ return Response(cached_public('categories',lambda:CategorySerializer(Category.objects.all(),many=True).data))
+
+@public_read
+def settings(request):
+ def load():
+  value=PublicationSettings.objects.filter(pk=1).first()
+  return SettingsSerializer(value).data if value else {'about':'','contact_email':''}
+ return Response(cached_public('settings',load))
+
+@public_read
+def media(request,pk):
+ def load():
+  item=get_object_or_404(Media,pk=pk,article__status='published')
+  return {'data':storage(item.provider).get(item.key),'type':item.content_type,'key':item.key}
+ try:value=cached_public(f'media:{pk}',load)
+ except OSError:return Response({'detail':'Media temporarily unavailable.'},status=503)
+ response=HttpResponse(value['data'],content_type=value['type'])
+ from django.utils.http import content_disposition_header
+ response['Content-Disposition']=content_disposition_header(value['type']=='application/pdf',value['key'])
+ response['Content-Security-Policy']="default-src 'none'; sandbox"
+ return response
+
+@public_read
+def author_photo(request,pk):
+ def load():
+  user=User.objects.filter(pk=pk,is_active=True,article__status='published').first()
+  if not user or not user.photo_key:raise Http404
+  return storage(user.photo_provider).get(user.photo_key)
+ try:value=cached_public(f'author-photo:{pk}',load)
+ except OSError:return Response({'detail':'Photo temporarily unavailable.'},status=503)
+ return HttpResponse(value,content_type='image/jpeg')
