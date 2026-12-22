@@ -17,6 +17,17 @@ from .public_api import PublicThrottle
 from .security import ActiveEditor
 
 
+@api_view(['GET'])
+@permission_classes([ActiveEditor])
+def admin_reactions(request, article_id):
+    article = get_object_or_404(Article, pk=article_id)
+    totals = article.reactions.aggregate(
+        likes=Count('id', filter=Q(value='like')),
+        dislikes=Count('id', filter=Q(value='dislike')),
+    )
+    return Response({'likes': totals['likes'], 'dislikes': totals['dislikes']})
+
+
 class InteractionThrottle(AnonRateThrottle):
     scope = 'interaction'
 

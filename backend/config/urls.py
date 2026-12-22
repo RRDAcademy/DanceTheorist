@@ -28,6 +28,7 @@ urlpatterns += [
  path('api/public/stories/<int:article_id>/reaction/',interactions.reactions),
  path('api/comments/',interactions.admin_comments),
  path('api/comments/<int:comment_id>/',interactions.delete_comment),
+ path('api/stories/<int:article_id>/reactions/',interactions.admin_reactions),
 ]
 
 urlpatterns += [path('api/media/<int:pk>/cover/',api.set_cover)]
