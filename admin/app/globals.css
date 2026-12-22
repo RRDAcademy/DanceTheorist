@@ -103,3 +103,5 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 .publication-view{max-width:850px}.publication-view>h2{font-size:25px}.publication-view .article-content{margin:20px 0}.publication-view a{color:#790d20}
 .category-panel{border:0;border-radius:0;background:transparent}
 .category-list li{border:0}
+.data-table thead,.account-table-skeleton thead{display:none}
+.account-identity{display:flex;align-items:center;gap:12px}.account-identity .author-avatar{width:38px;height:38px;flex:none}.account-identity .author-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}.account-identity .author-avatar svg{width:22px;height:22px}

@@ -141,7 +141,8 @@ class OwnerOnly(permissions.BasePermission):
  def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'
 class UserSerializer(serializers.ModelSerializer):
  password=serializers.CharField(write_only=True,required=False)
- class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','password']
+ photo_url=serializers.CharField(read_only=True)
+ class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','photo_url','password']
  def validate(self,data):
   if not self.instance and not data.get('password'):raise serializers.ValidationError({'password':'Required.'})
   if data.get('password'):

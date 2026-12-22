@@ -5,15 +5,16 @@ import Dropdown from './Dropdown';
 import ModalDialog from './ModalDialog';
 import ConfirmationDialog from './ConfirmationDialog';
 import {AccountTableSkeleton} from './Skeleton';
+import AuthorAvatar from './AuthorAvatar';
 
-export type ManagedAccount={id:number;username:string;first_name:string;last_name:string;role:string;is_active:boolean};
+export type ManagedAccount={id:number;username:string;first_name:string;last_name:string;role:string;is_active:boolean;photo_url?:string};
 type NewAccount={username:string;first_name:string;last_name:string;password:string;role:string};
 export default function AccountsPanel({accounts,loading,busy,createOpen,onCreateOpenChange,onCreate,onToggle}:{accounts:ManagedAccount[];loading:boolean;busy:boolean;createOpen:boolean;onCreateOpenChange:(open:boolean)=>void;onCreate:(data:NewAccount)=>Promise<boolean>;onToggle:(account:ManagedAccount)=>void}){
  const[role,setRole]=useState('admin');
  const[deactivateTarget,setDeactivateTarget]=useState<ManagedAccount|null>(null);
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget)) as unknown as NewAccount;data.role=role;if(await onCreate(data)){onCreateOpenChange(false);setRole('admin')}}
  const columns=[
-  {key:'username',heading:'Username',render:(account:ManagedAccount)=><strong>{account.username}</strong>},
+  {key:'username',heading:'Username',render:(account:ManagedAccount)=><span className="account-identity"><AuthorAvatar src={account.photo_url} name={[account.first_name,account.last_name].filter(Boolean).join(' ')||account.username}/><strong>{account.username}</strong></span>},
   {key:'name',heading:'Name',render:(account:ManagedAccount)=>[account.first_name,account.last_name].filter(Boolean).join(' ')||'—'},
   {key:'role',heading:'Role',render:(account:ManagedAccount)=><span className="account-role">{account.role}</span>},
   {key:'status',heading:'Status',render:(account:ManagedAccount)=><span className={'account-status '+(account.is_active?'is-active':'is-inactive')}>{account.is_active?'Active':'Inactive'}</span>},
