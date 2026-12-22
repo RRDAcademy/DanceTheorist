@@ -25,18 +25,23 @@ export default function StoryCard({article}:{article:StorySummary}) {
     <div className="story-card-byline">
       <span className="story-card-author">
         <span aria-hidden="true"><AuthorAvatar src={article.author_photo_url} name={article.author_name||'Author'}/></span>
-        <span>{article.author_name||'Author'}</span>
+        <span className="story-card-author-details">
+          <span className="story-card-author-name">{article.author_name||'Author'}</span>
+          <small className="story-card-category">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4h9l8.6 6.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="8.5" r="1"/></svg>
+            <span>{article.category_name||'Reflections'}</span>
+          </small>
+        </span>
       </span>
       {article.published_date&&<span className="story-card-date">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
         <time dateTime={article.published_at}>{article.published_date}</time>
       </span>}
-      <small>{article.category_name||'Reflections'}</small>
     </div>
     <div className="story-card-copy">
       <h2><Link href={href}>{article.title}</Link></h2>
       <StoryPreview text={article.opening_text||''}/>
     </div>
-    <Link className="story-card-read" href={href}>Read article</Link>
+    <Link className="story-card-read" href={href}>Read story</Link>
   </section>;
 }

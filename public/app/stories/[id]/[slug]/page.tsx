@@ -15,7 +15,7 @@ export default async function Page({params}:{params:Params}) {
     {cache:'no-store'},
   );
   if(response.status===404)notFound();
-  if(!response.ok)throw Error('Unable to load article');
+  if(!response.ok)throw Error('Unable to load story');
   const article=await response.json();
 
   // Resolve the redirect before rendering so old slugs receive an HTTP 308.
