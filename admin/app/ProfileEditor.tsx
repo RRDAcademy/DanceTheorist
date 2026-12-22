@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import AuthorAvatar from './AuthorAvatar';
 import Dropdown from './Dropdown';
 import ConfirmationDialog from './ConfirmationDialog';
+import AvatarCropDialog from './AvatarCropDialog';
 
 export type Profile={id:number;username:string;role:string;title:string;first_name:string;middle_name:string;last_name:string;email:string;phone_country:string;phone_number:string;photo_url:string;display_name:string};
 type ProfileDetails=Pick<Profile,'title'|'first_name'|'middle_name'|'last_name'|'email'|'phone_country'|'phone_number'>;
@@ -28,6 +29,7 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
   const [countryError,setCountryError]=useState(false);
   const [phoneCountry,setPhoneCountry]=useState(profile.phone_country);
   const [title,setTitle]=useState(profile.title);
+  const [cropFile,setCropFile]=useState<File|null>(null);
   useEffect(()=>{setPhoneCountry(profile.phone_country);setTitle(profile.title)},[profile.phone_country,profile.title]);
   useEffect(()=>{
     if(!editingDetails)return;
@@ -48,10 +50,11 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
   const fullName=[profile.title,profile.first_name,profile.middle_name,profile.last_name].filter(Boolean).join(' ')||profile.display_name||profile.username;
   const phone=[profile.phone_country,profile.phone_number].filter(Boolean).join(' · ');
 
-  return <section className="editor profile-editor"><ConfirmationDialog open={confirmRemove} title="Remove profile photo?" message="Your profile photo will be permanently removed and replaced with the default avatar." confirmLabel="Remove photo" busy={busy} onCancel={()=>setConfirmRemove(false)} onConfirm={()=>{setConfirmRemove(false);void onPhoto(null)}}/>
+  return <section className="editor profile-editor"><ConfirmationDialog open={confirmRemove} title="Remove profile photo?" message="Your profile photo will be permanently removed and replaced with the default avatar." confirmLabel="Remove photo" busy={busy} onCancel={()=>setConfirmRemove(false)} onConfirm={()=>{setConfirmRemove(false);void onPhoto(null)}}/><AvatarCropDialog file={cropFile} onCancel={()=>setCropFile(null)} onSave={async file=>{await onPhoto(file);setCropFile(null)}}/>
     <h2>My profile</h2>
     <p>Username · {profile.username} · {profile.role}</p>
     <div className="profile-photo"><AuthorAvatar src={profile.photo_url} name={profile.display_name}/><div><strong>Author photo</strong><p>Your name and photo appear beside your stories. Email and phone details stay private.</p></div></div>
+    <div className="profile-photo-upload"><h3>Profile photo</h3><label>Choose a new photo<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)setCropFile(file)}}/></label><p className="field-help">PNG, JPEG or WebP, under 4 MB. You can position and zoom the round crop before saving.</p>{profile.photo_url&&<button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove photo</button>}</div>
     {!editingDetails&&<section className="profile-details-view" aria-label="Personal details">
       <h3>Personal details</h3>
       <dl>
@@ -82,17 +85,6 @@ export default function ProfileEditor({profile,busy,onSave,onPhoto}:{profile:Pro
         {countryError&&<p className="error" role="alert">Phone countries could not be loaded. Refresh the page to try again.</p>}
         <p className="field-help">Choose your country, then enter your local number or full international number.</p>
         <div className="toolbar"><button disabled={busy||!countries.length}>Save details</button><button type="button" className="profile-cancel" disabled={busy} onClick={()=>{setTitle(profile.title);setPhoneCountry(profile.phone_country);setEditingDetails(false)}}>Cancel</button></div>
-      </form>
-      <form onSubmit={async event=>{
-        event.preventDefault();
-        const form=event.currentTarget;
-        const file=new FormData(form).get('photo');
-        if(file instanceof File&&file.size){await onPhoto(file);form.reset()}
-      }}>
-        <h3>Profile photo</h3>
-        <label>Choose a new photo<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" required disabled={busy}/></label>
-        <p className="field-help">PNG, JPEG or WebP, under 4 MB. A person avatar appears when you have no photo.</p>
-        <div className="toolbar"><button disabled={busy}>Upload photo</button>{profile.photo_url&&<button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove photo</button>}</div>
       </form>
     </>}
   </section>;

@@ -1,7 +1,7 @@
 import {NextRequest} from 'next/server';
 
 export const dynamic='force-dynamic';
-const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|categories|settings|media\/[1-9]\d*|authors\/[1-9]\d*\/photo)$/;
+const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|stories\/[1-9]\d*\/(?:comments|reaction)|categories|settings|media\/[1-9]\d*|authors\/[1-9]\d*\/photo)$/;
 
 async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
   const {path}=await params;
@@ -13,7 +13,14 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
   const tag=request.nextUrl.searchParams.get('tag');
   if(route==='stories'&&tag)url.searchParams.set('tag',tag.slice(0,100));
   try {
-    const upstream=await fetch(url,{method:request.method,headers:{Accept:'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+    const requestHeaders=new Headers({Accept:'application/json'});
+    let body:BodyInit|undefined;
+    if(request.method==='POST'){
+      const raw=await request.text();
+      if(raw.length>12000)return Response.json({detail:'Request is too large.'},{status:413});
+      requestHeaders.set('Content-Type','application/json');body=raw;
+    }
+    const upstream=await fetch(url,{method:request.method,headers:requestHeaders,body,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
     const headers=new Headers({
       'Content-Type':upstream.headers.get('content-type')||'application/json',
       'Cache-Control':'no-store',
@@ -30,3 +37,4 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
   }
 }
 export {read as GET,read as HEAD};
+export {read as POST};

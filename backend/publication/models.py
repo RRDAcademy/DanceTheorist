@@ -50,3 +50,22 @@ class Media(models.Model):
 
  class Meta:
   constraints=[models.CheckConstraint(condition=(models.Q(article__isnull=False,publication__isnull=True)|models.Q(article__isnull=True,publication__isnull=False)),name='media_has_one_parent')]
+
+class StoryReaction(models.Model):
+ article=models.ForeignKey(Article,on_delete=models.CASCADE,related_name='reactions')
+ visitor_hash=models.CharField(max_length=64)
+ value=models.CharField(max_length=7,choices=[('like','Like'),('dislike','Dislike')])
+ updated_at=models.DateTimeField(auto_now=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['article','visitor_hash'],name='unique_story_visitor_reaction')]
+  indexes=[models.Index(fields=['article','value'],name='storyreact_article_value_idx')]
+
+class StoryComment(models.Model):
+ article=models.ForeignKey(Article,on_delete=models.CASCADE,related_name='comments')
+ visitor_hash=models.CharField(max_length=64,db_index=True)
+ name=models.CharField(max_length=80,blank=True)
+ body=models.CharField(max_length=2000)
+ created_at=models.DateTimeField(auto_now_add=True)
+ class Meta:
+  ordering=['created_at']
+  indexes=[models.Index(fields=['article','created_at'],name='storycomment_article_time_idx')]

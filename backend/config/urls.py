@@ -15,6 +15,7 @@ from publication import profiles
 urlpatterns += [path('api/profile/',profiles.profile),path('api/profile/photo/',profiles.profile_photo),path('api/phone-countries/',profiles.phone_countries),path('api/authors/<int:pk>/photo/',profiles.author_photo)]
 
 from publication import public_api
+from publication import interactions
 urlpatterns += [
  path('api/public/stories/',public_api.stories),
  path('api/public/stories/<int:pk>/',public_api.article),
@@ -23,6 +24,10 @@ urlpatterns += [
  path('api/public/settings/',public_api.settings),
  path('api/public/media/<int:pk>/',public_api.media),
  path('api/public/authors/<int:pk>/photo/',public_api.author_photo),
+ path('api/public/stories/<int:article_id>/comments/',interactions.comments),
+ path('api/public/stories/<int:article_id>/reaction/',interactions.reactions),
+ path('api/comments/',interactions.admin_comments),
+ path('api/comments/<int:comment_id>/',interactions.delete_comment),
 ]
 
 urlpatterns += [path('api/media/<int:pk>/cover/',api.set_cover)]

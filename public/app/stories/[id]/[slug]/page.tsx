@@ -1,6 +1,7 @@
 import BackButton from '../../../BackButton';
 import ArticleByline from '../../../ArticleByline';
 import ArticleContent from '../../../ArticleContent';
+import StoryInteractions from '../../../StoryInteractions';
 import PublicNav from '../../../PublicNav';
 import {notFound, permanentRedirect} from 'next/navigation';
 
@@ -28,5 +29,6 @@ export default async function Page({params}:{params:Params}) {
     <ArticleByline article={article}/>
     <ArticleContent article={article}/>
     {article.references&&<section><h2>References</h2><p style={{whiteSpace:'pre-wrap'}}>{article.references}</p></section>}
+    <StoryInteractions articleId={article.id}/>
   </article></main></>;
 }

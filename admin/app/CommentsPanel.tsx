@@ -1,0 +1,13 @@
+'use client';
+import {useEffect,useState} from 'react';
+import ConfirmationDialog from './ConfirmationDialog';
+import ResultDialog,{type ActionResult} from './ResultDialog';
+
+type Comment={id:number;name:string;body:string;created_at:string;article_id:number;article__title:string;article__slug:string;article__status:string};
+export default function CommentsPanel(){
+ const[items,setItems]=useState<Comment[]>([]);const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[chosen,setChosen]=useState<Comment|null>(null);const[result,setResult]=useState<ActionResult|null>(null);
+ async function load(){const response=await fetch('/api/comments/');if(!response.ok)throw Error('Could not load comments. Refresh and try again.');setItems(await response.json())}
+ useEffect(()=>{load().catch(error=>setResult({success:false,message:error.message})).finally(()=>setLoading(false))},[]);
+ async function remove(){if(!chosen)return;setBusy(true);try{const csrf=await fetch('/api/csrf/').then(response=>response.json());const response=await fetch('/api/comments/'+chosen.id+'/',{method:'DELETE',headers:{'X-CSRFToken':csrf.csrfToken}});if(!response.ok)throw Error('Could not delete this comment. Refresh and try again.');setItems(current=>current.filter(item=>item.id!==chosen.id));setChosen(null);setResult({success:true,message:'Comment deleted.'})}catch(error){setChosen(null);setResult({success:false,message:error instanceof Error?error.message:'Could not delete this comment.'})}finally{setBusy(false)}}
+ return <section className="comments-admin"><h2>Comments</h2><p>Published comments on your stories. Admins and owners can delete comments.</p>{loading?<p role="status">Loading comments…</p>:!items.length?<p>No comments yet.</p>:<div className="comments-admin-list">{items.map(item=><article className="comments-admin-item" key={item.id}><div><strong>{item.name||'Anonymous'}</strong><span>{new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Johannesburg',dateStyle:'short',timeStyle:'short'}).format(new Date(item.created_at))}</span></div><p>{item.body}</p><a href={'/stories/'+item.article_id}>{item.article__title}</a><button type="button" className="delete-article" disabled={busy} onClick={()=>setChosen(item)}>Delete comment</button></article>)}</div>}<ConfirmationDialog open={!!chosen} title="Delete comment?" message={chosen?'Delete this comment on “'+chosen.article__title+'”? This cannot be undone.':''} confirmLabel="Delete comment" busy={busy} onCancel={()=>setChosen(null)} onConfirm={()=>void remove()}/><ResultDialog result={result} onClose={()=>setResult(null)} onConfirm={()=>{}}/></section>
+}
