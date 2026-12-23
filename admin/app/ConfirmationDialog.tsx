@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useId} from 'react';
+import Button from './Button';
 
 type ConfirmationDialogProps={open:boolean;title:string;message:string;confirmLabel?:string;cancelLabel?:string;busy?:boolean;onConfirm:()=>void;onCancel:()=>void};
 
@@ -15,8 +16,8 @@ export default function ConfirmationDialog({open,title,message,confirmLabel='Con
     <h2 id={id+'-title'}>{title}</h2>
     <p id={id+'-message'}>{message}</p>
     <div className="confirmation-actions">
-      <button type="button" className="confirmation-cancel" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
-      <button type="button" className="confirmation-accept" disabled={busy} onClick={onConfirm}>{busy?'Working…':confirmLabel}</button>
+      <Button type="button" variant="secondary" size="small" disabled={busy} onClick={onCancel}>{cancelLabel}</Button>
+      <Button type="button" variant="danger" size="small" loading={busy} loadingText="Working…" onClick={onConfirm}>{confirmLabel}</Button>
     </div>
   </dialog>;
 }

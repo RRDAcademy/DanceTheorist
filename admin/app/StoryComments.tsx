@@ -4,6 +4,7 @@ import DataTable from './DataTable';
 import ConfirmationDialog from './ConfirmationDialog';
 import ResultDialog,{type ActionResult} from './ResultDialog';
 import {CommentTableSkeleton} from './Skeleton';
+import Button from './Button';
 
 type Comment={id:number;name:string;body:string;created_at:string;article_id:number;article__title:string;article__slug:string;article__status:string};
 export default function StoryComments({articleId}:{articleId:number}){
@@ -13,7 +14,7 @@ export default function StoryComments({articleId}:{articleId:number}){
  const columns=[
   {key:'comment',heading:'Comment',render:(item:Comment)=><div className="comment-table-copy"><strong>{item.name||'Anonymous'}</strong><p>{item.body}</p></div>},
   {key:'date',heading:'Date',render:(item:Comment)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Johannesburg',dateStyle:'short',timeStyle:'short'}).format(new Date(item.created_at))},
-  {key:'actions',heading:'Actions',render:(item:Comment)=><button type="button" className="table-icon-button" aria-label={'Delete comment by '+(item.name||'Anonymous')} title="Delete comment" disabled={busy} onClick={()=>setChosen(item)}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></button>},
+  {key:'actions',heading:'Actions',render:(item:Comment)=><Button type="button" variant="icon" size="small" className="table-icon-button" aria-label={'Delete comment by '+(item.name||'Anonymous')} title="Delete comment" disabled={busy} onClick={()=>setChosen(item)}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg></Button>},
  ];
  return <section className="story-comments-admin"><h2>Comments <span>({items.length})</span></h2>{loading?<CommentTableSkeleton/>:<DataTable columns={columns} rows={items} rowKey={item=>item.id} emptyMessage="No comments on this story yet."/>}<ConfirmationDialog open={!!chosen} title="Delete comment?" message={chosen?'Delete this comment by '+(chosen.name||'Anonymous')+'? This cannot be undone.':''} confirmLabel="Delete comment" busy={busy} onCancel={()=>setChosen(null)} onConfirm={()=>void remove()}/><ResultDialog result={result} onClose={()=>setResult(null)} onConfirm={()=>{}}/></section>
 }
