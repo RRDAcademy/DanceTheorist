@@ -1,6 +1,8 @@
 """Backend enforcement independent of either frontend."""
 from django.conf import settings
 from django.http import JsonResponse
+from django.contrib.auth import logout
+from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from rest_framework.permissions import BasePermission
 from rest_framework.throttling import UserRateThrottle
@@ -43,3 +45,15 @@ class APISecurityMiddleware:
    response['Content-Security-Policy']="default-src 'none'; frame-ancestors 'none'; base-uri 'none'; sandbox"
    patch_vary_headers(response,['Cookie'])
   return response
+
+class DailyAdminSessionMiddleware:
+ def __init__(self,get_response):self.get_response=get_response
+ def __call__(self,request):
+  if request.user.is_authenticated and request.session.get('admin_login_date')!=timezone.localdate().isoformat():
+   logout(request)
+   if request.path.startswith('/api/'):
+    response=JsonResponse({'detail':'Your admin session expired at midnight. Sign in again.'},status=401)
+    response['Cache-Control']='private, no-store'
+    response['X-Content-Type-Options']='nosniff'
+    return response
+  return self.get_response(request)

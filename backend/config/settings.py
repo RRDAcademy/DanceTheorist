@@ -13,7 +13,7 @@ if os.getenv('VERCEL'):
   if host and host not in ALLOWED_HOSTS:ALLOWED_HOSTS.append(host)
 
 INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','corsheaders','rest_framework','publication.apps.PublicationConfig']
-MIDDLEWARE=['django.middleware.security.SecurityMiddleware','publication.security.APISecurityMiddleware','corsheaders.middleware.CorsMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
+MIDDLEWARE=['django.middleware.security.SecurityMiddleware','publication.security.APISecurityMiddleware','corsheaders.middleware.CorsMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware','publication.security.DailyAdminSessionMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
 ROOT_URLCONF='config.urls'
 DATABASE_URL=os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL_NON_POOLING') or os.getenv('POSTGRES_URL')
 if not DATABASE_URL:raise RuntimeError('Set DATABASE_URL (or POSTGRES_URL_NON_POOLING / POSTGRES_URL) in backend/.env.')
@@ -58,7 +58,7 @@ PUBLIC_CACHE_MODE='vercel' if os.getenv('VERCEL') and not DEBUG else ('local' if
 PUBLIC_CACHE_NAMESPACE='dancetheorist:'+os.getenv('VERCEL_PROJECT_ID','backend')+':public:v6'
 CACHES['public']={'BACKEND':'django.core.cache.backends.locmem.LocMemCache' if DEBUG else 'django.core.cache.backends.dummy.DummyCache','LOCATION':'published-content'}
 CSRF_COOKIE_HTTPONLY=True
-SESSION_COOKIE_AGE=43200
+SESSION_COOKIE_AGE=86400
 SESSION_EXPIRE_AT_BROWSER_CLOSE=True
 DATA_UPLOAD_MAX_MEMORY_SIZE=4_500_000
 DATA_UPLOAD_MAX_NUMBER_FIELDS=200

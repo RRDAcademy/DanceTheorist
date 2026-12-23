@@ -1,4 +1,8 @@
 from django.test import TestCase,Client
+from unittest.mock import patch
+from datetime import timedelta
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 from rest_framework.test import APIClient
 from .models import User,Article
 class PublishingTests(TestCase):
@@ -38,6 +42,25 @@ class PublishingTests(TestCase):
   response=client.post('/api/login/',data={'username':'owner','password':'test-long-password','turnstile_token':'test-pass'},content_type='application/json',HTTP_X_CSRFTOKEN=token)
   self.assertEqual(response.status_code,200)
   self.assertEqual(client.get('/api/me/').json()['role'],'owner')
+  session_key=client.cookies['sessionid'].value
+  self.assertTrue(Session.objects.filter(session_key=session_key).exists())
+  token=client.get('/api/csrf/').json()['csrfToken']
+  logged_out=client.post('/api/logout/',data='{}',content_type='application/json',HTTP_X_CSRFTOKEN=token)
+  self.assertEqual(logged_out.status_code,200)
+  self.assertFalse(Session.objects.filter(session_key=session_key).exists())
+  self.assertNotEqual(client.get('/api/me/').status_code,200)
+ def test_authenticated_session_expires_at_next_johannesburg_midnight(self):
+  client=Client(enforce_csrf_checks=True)
+  token=client.get('/api/csrf/').json()['csrfToken']
+  response=client.post('/api/login/',data='{"username":"owner","password":"test-long-password","turnstile_token":"test-pass"}',content_type='application/json',HTTP_X_CSRFTOKEN=token)
+  self.assertEqual(response.status_code,200)
+  session_key=client.cookies['sessionid'].value
+  login_day=client.session.get('admin_login_date')
+  self.assertEqual(login_day,timezone.localdate().isoformat())
+  with patch('publication.security.timezone.localdate',return_value=timezone.localdate()+timedelta(days=1)):
+   result=client.get('/api/me/')
+  self.assertEqual(result.status_code,401)
+  self.assertFalse(Session.objects.filter(session_key=session_key).exists())
  def test_editor_can_save_publication_formatting_for_public_readers(self):
   self.client.force_authenticate(self.admin)
   markup='<h2>About us</h2><p><b>Dance</b> &amp; teaching</p><ul><li>Ideas</li></ul>'

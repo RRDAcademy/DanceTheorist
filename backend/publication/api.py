@@ -45,6 +45,9 @@ def sign_in(request):
  user=authenticate(request,username=username,password=password)
  if user is None:return JsonResponse({'detail':'Invalid credentials'},status=400)
  login(request,user)
+ zone=ZoneInfo('Africa/Johannesburg')
+ local_today=timezone.localtime(timezone.now(),zone).date()
+ request.session['admin_login_date']=local_today.isoformat()
  return JsonResponse({'username':user.username,'role':user.role})
 @require_POST
 def sign_out(request):
@@ -81,6 +84,7 @@ class ArticleSerializer(serializers.ModelSerializer):
   model=Article
   fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','created_at','updated_at']
   read_only_fields=['slug','published_at','created_at','updated_at']
+  extra_kwargs={'status':{'required':True}}
  def create(self,validated_data):
   from django.utils.text import slugify
   from uuid import uuid4
@@ -147,7 +151,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
 class AppreciatedVideoSerializer(serializers.ModelSerializer):
  youtube_url=serializers.CharField(write_only=True,required=False,allow_blank=False,max_length=2048)
  youtube_id=serializers.CharField(read_only=True)
- class Meta:model=AppreciatedVideo;fields=['id','youtube_id','youtube_url','note','status','created_at','updated_at'];read_only_fields=['id','youtube_id','created_at','updated_at']
+ class Meta:model=AppreciatedVideo;fields=['id','youtube_id','youtube_url','note','status','created_at','updated_at'];read_only_fields=['id','youtube_id','created_at','updated_at'];extra_kwargs={'status':{'required':True}}
  def validate(self,data):
   from .youtube import extract_youtube_id
   source=data.pop('youtube_url',None)

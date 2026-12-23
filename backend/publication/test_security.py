@@ -23,6 +23,11 @@ class SecurityAndCachingTests(TestCase):
   caches['default'].clear();caches['public'].clear()
   self.client=APIClient()
 
+ def mark_admin_session(self,client):
+  session=client.session
+  session['admin_login_date']=django_timezone.localdate().isoformat()
+  session.save()
+
  def test_public_api_is_published_only_even_with_an_admin_session_and_filters(self):
   self.client.force_authenticate(self.owner)
   response=self.client.get('/api/public/stories/?published=0&status=draft')
@@ -44,6 +49,7 @@ class SecurityAndCachingTests(TestCase):
  def test_public_origin_cannot_write_even_with_valid_session_and_csrf(self):
   client=Client(enforce_csrf_checks=True)
   client.force_login(self.owner)
+  self.mark_admin_session(client)
   token=client.get('/api/csrf/').json()['csrfToken']
   response=client.patch(f'/api/stories/{self.published.pk}/',data={'title':'Untrusted change'},content_type='application/json',HTTP_X_CSRFTOKEN=token,HTTP_ORIGIN='http://localhost:3000')
   self.assertEqual(response.status_code,403)
@@ -51,11 +57,13 @@ class SecurityAndCachingTests(TestCase):
 
  def test_admin_origin_still_requires_csrf(self):
   client=Client(enforce_csrf_checks=True);client.force_login(self.owner)
+  self.mark_admin_session(client)
   response=client.patch(f'/api/stories/{self.published.pk}/',data={'title':'No csrf'},content_type='application/json',HTTP_ORIGIN='http://localhost:3001')
   self.assertEqual(response.status_code,403)
 
  def test_admin_origin_accepts_session_and_valid_csrf(self):
   client=Client(enforce_csrf_checks=True);client.force_login(self.owner)
+  self.mark_admin_session(client)
   token=client.get('/api/csrf/').json()['csrfToken']
   response=client.patch(f'/api/stories/{self.published.pk}/',data={'title':'Authorized change'},content_type='application/json',HTTP_X_CSRFTOKEN=token,HTTP_ORIGIN='http://localhost:3001')
   self.assertEqual(response.status_code,200)
