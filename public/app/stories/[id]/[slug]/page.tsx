@@ -4,20 +4,35 @@ import ArticleContent from '../../../ArticleContent';
 import StoryInteractions from '../../../StoryInteractions';
 import PublicNav from '../../../PublicNav';
 import {notFound, permanentRedirect} from 'next/navigation';
+import {cache} from 'react';
+import type {Metadata} from 'next';
+import type {AuthorInfo} from '../../../ArticleByline';
 
 type Params=Promise<{id:string;slug:string}>;
+type Story=AuthorInfo&{id:number;title:string;slug:string;body:string;references?:string;media?:{id:number;url:string;alt:string;content_type:string;is_cover:boolean}[]};
+const publishedStory=cache(async(id:string):Promise<Story>=>{
+  if(!/^[1-9]\d*$/.test(id))notFound();
+  const response=await fetch(`${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/stories/${encodeURIComponent(id)}/?published=1`,{cache:'no-store'});
+  if(response.status===404)notFound();
+  if(!response.ok)throw Error('Unable to load story');
+  return response.json();
+});
+
+export async function generateMetadata({params}:{params:Params}):Promise<Metadata>{
+  const {id,slug}=await params;
+  const article=await publishedStory(id);
+  if(id!==String(article.id)||slug!==article.slug)permanentRedirect(`/stories/${article.id}/${article.slug}`);
+  const cover=article.media?.find(media=>media.is_cover&&media.content_type.startsWith('image/'))||article.media?.find(media=>media.content_type.startsWith('image/'));
+  const base=process.env.SITE_URL||'http://localhost:3000';
+  const storyUrl=new URL(`/stories/${article.id}/${article.slug}`,base);
+  const image=cover?new URL(cover.url,base).toString():undefined;
+  const description=`Read “${article.title}” on DanceTheorist.`;
+  return {title:article.title,description,alternates:{canonical:storyUrl},openGraph:{type:'article',url:storyUrl,title:article.title,description,siteName:'DanceTheorist',...(image?{images:[{url:image,alt:cover?.alt||article.title}]}:{})},twitter:{card:image?'summary_large_image':'summary',title:article.title,description,...(image?{images:[image]}:{})}};
+}
 
 export default async function Page({params}:{params:Params}) {
   const {id,slug}=await params;
-  if(!/^[1-9]\d*$/.test(id))notFound();
-
-  const response=await fetch(
-    `${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/stories/${encodeURIComponent(id)}/?published=1`,
-    {cache:'no-store'},
-  );
-  if(response.status===404)notFound();
-  if(!response.ok)throw Error('Unable to load story');
-  const article=await response.json();
+  const article=await publishedStory(id);
 
   // Resolve the redirect before rendering so old slugs receive an HTTP 308.
   if(id!==String(article.id)||slug!==article.slug) {
