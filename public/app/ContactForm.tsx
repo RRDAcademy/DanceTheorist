@@ -24,10 +24,10 @@ export default function ContactForm(){
     finally{setToken('');setResetKey(value=>value+1);setBusy(false)}
   }
   return <form className="public-contact-form" onSubmit={submit}>
-    <label>Your name<input name="name" autoComplete="name" maxLength={100} required/></label>
-    <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required/></label>
+    <div className="public-contact-identity"><label>Your name<input name="name" autoComplete="name" maxLength={100} required/></label>
+    <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required/></label></div>
     <label>Subject<input name="subject" maxLength={160} required/></label>
-    <label>Message<textarea name="message" rows={7} maxLength={5000} required/></label>
+    <label>Message<textarea name="message" rows={5} maxLength={5000} required/></label>
     <TurnstileWidget action="contact_submit" resetKey={resetKey} onToken={setToken} onError={()=>setError('Security verification could not load. Refresh the page and try again.')}/>
     {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status" className="notice">{message}</p>}
     <button type="submit" disabled={busy||!token}>{busy?'Sending…':'Send message'}</button>
