@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError,APIException
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from django.core.cache import caches
-from .models import Article,Category,Media,PublicationSettings,User
+from .models import Article,Category,Media,PublicationSettings,User,AppreciatedVideo
 from .api import ArticleSerializer,CategorySerializer,MediaSerializer,SettingsSerializer
 from .public_cache import cached_public,logger
 from .storage import storage
@@ -73,6 +73,13 @@ def story(request,slug):
 @public_read
 def categories(request):
  return Response(cached_public('categories',lambda:CategorySerializer(Category.objects.all(),many=True).data))
+
+class AppreciatedVideoPublicSerializer(serializers.ModelSerializer):
+ class Meta:model=AppreciatedVideo;fields=['id','youtube_id','note','created_at']
+
+@public_read
+def appreciated_videos(request):
+ return Response(cached_public('appreciated-videos',lambda:AppreciatedVideoPublicSerializer(AppreciatedVideo.objects.filter(status='published'),many=True).data))
 
 @public_read
 def settings(request):

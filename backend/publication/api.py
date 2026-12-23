@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.exceptions import APIException
 from rest_framework.throttling import AnonRateThrottle,UserRateThrottle
 from .security import ActiveEditor,UploadThrottle
-from .models import User,Category,Article,PublicationSettings,Media
+from .models import User,Category,Article,PublicationSettings,Media,AppreciatedVideo
 class PasswordThrottle(UserRateThrottle): scope='password'
 def csrf(request): return JsonResponse({'csrfToken':get_token(request)})
 # Plain Django views retain CSRF validation, including anonymous login.
@@ -143,6 +143,40 @@ class ArticleViewSet(viewsets.ModelViewSet):
 class CategoryViewSet(viewsets.ModelViewSet):
  queryset=Category.objects.all();serializer_class=CategorySerializer
  def get_permissions(self):return [permissions.AllowAny()] if self.action in ['list','retrieve'] else [ActiveEditor()]
+
+class AppreciatedVideoSerializer(serializers.ModelSerializer):
+ youtube_url=serializers.CharField(write_only=True,required=False,allow_blank=False,max_length=2048)
+ youtube_id=serializers.CharField(read_only=True)
+ class Meta:model=AppreciatedVideo;fields=['id','youtube_id','youtube_url','note','status','created_at','updated_at'];read_only_fields=['id','youtube_id','created_at','updated_at']
+ def validate(self,data):
+  from .youtube import extract_youtube_id
+  source=data.pop('youtube_url',None)
+  if source is not None:
+   video_id=extract_youtube_id(source)
+   if not video_id:raise serializers.ValidationError({'youtube_url':'Enter a valid YouTube video link or video ID.'})
+   data['youtube_id']=video_id
+  elif not self.instance:raise serializers.ValidationError({'youtube_url':'Enter a YouTube video link.'})
+  if 'note' in data:
+   data['note']=data['note'].strip()
+   if not data['note']:raise serializers.ValidationError({'note':'Add a short note.'})
+  elif not self.instance:raise serializers.ValidationError({'note':'Add a short note.'})
+  return data
+
+class AppreciatedVideoViewSet(viewsets.ModelViewSet):
+ queryset=AppreciatedVideo.objects.all();serializer_class=AppreciatedVideoSerializer;permission_classes=[ActiveEditor];http_method_names=['get','post','patch','delete','head','options']
+ def perform_create(self,serializer):
+  serializer.save()
+  from .public_cache import invalidate_public
+  invalidate_public()
+ def perform_update(self,serializer):
+  serializer.save()
+  from .public_cache import invalidate_public
+  invalidate_public()
+ def perform_destroy(self,instance):
+  instance.delete()
+  from .public_cache import invalidate_public
+  invalidate_public()
+
 class OwnerOnly(permissions.BasePermission):
  def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'
 class UserSerializer(serializers.ModelSerializer):

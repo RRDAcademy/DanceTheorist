@@ -18,6 +18,7 @@ export default async function sitemap():Promise<MetadataRoute.Sitemap>{
   {url:base,lastModified:generatedAt,changeFrequency:'daily',priority:1},
   {url:`${base}/about`,lastModified:generatedAt,changeFrequency:'monthly',priority:0.6},
   {url:`${base}/contact`,lastModified:generatedAt,changeFrequency:'monthly',priority:0.4},
+  {url:`${base}/videos`,lastModified:generatedAt,changeFrequency:'weekly',priority:0.6},
   ...categories.map(slug=>({url:`${base}/categories/${encodeURIComponent(slug)}`,lastModified:generatedAt,changeFrequency:'weekly' as const,priority:0.7})),
   ...stories.map(story=>({url:`${base}/stories/${story.id}/${encodeURIComponent(story.slug)}`,...(story.updated_at?{lastModified:new Date(story.updated_at)}:{}),changeFrequency:'monthly' as const,priority:0.8})),
  ];

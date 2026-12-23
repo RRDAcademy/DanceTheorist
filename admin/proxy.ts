@@ -10,7 +10,7 @@ export async function proxy(request:NextRequest) {
     "img-src 'self' blob: data:",
     "font-src 'self'",
     `connect-src 'self' https://challenges.cloudflare.com${dev?' ws: wss:':''}`,
-    'frame-src https://challenges.cloudflare.com',
+    'frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com',
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

@@ -44,6 +44,15 @@ class Article(models.Model):
  updated_at=models.DateTimeField(auto_now=True)
  created_at=models.DateTimeField(auto_now_add=True)
  class Meta: ordering=['-created_at']
+
+class AppreciatedVideo(models.Model):
+ youtube_id=models.CharField(max_length=11)
+ note=models.CharField(max_length=600)
+ status=models.CharField(max_length=12,choices=[('draft','Draft'),('published','Published')],default='draft')
+ created_at=models.DateTimeField(auto_now_add=True)
+ updated_at=models.DateTimeField(auto_now=True)
+ class Meta: ordering=['-created_at']
+
 class PublicationSettings(models.Model):
  about=models.TextField(blank=True)
  contact_email=models.EmailField(blank=True)

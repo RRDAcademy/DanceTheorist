@@ -16,6 +16,7 @@ def clean_rich_text(value):
   if tag=='img' and name in ['alt','title']:return True
   if tag=='figure':
    if name=='data-media-id':return value.isdigit()
+   if name=='data-youtube-id':return bool(re.fullmatch(r'[A-Za-z0-9_-]{11}',value))
    if name=='data-align':return value in ['left','center','right']
    if name=='data-size':return value in ['25%','40%','50%','75%','100%']
   if tag=='section' and name=='class':return value=='document-highlight'
