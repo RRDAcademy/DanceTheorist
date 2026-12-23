@@ -2,7 +2,6 @@ import BackButton from '../../../BackButton';
 import ArticleByline from '../../../ArticleByline';
 import ArticleContent from '../../../ArticleContent';
 import StoryInteractions from '../../../StoryInteractions';
-import PublicNav from '../../../PublicNav';
 import {notFound, permanentRedirect} from 'next/navigation';
 import {cache} from 'react';
 import type {Metadata} from 'next';
@@ -39,7 +38,7 @@ export default async function Page({params}:{params:Params}) {
     permanentRedirect(`/stories/${article.id}/${article.slug}`);
   }
 
-  return <><PublicNav/><main className="article-page"><article className="public-article">
+  return <><main className="article-page"><article className="public-article">
     <div className="article-title-row"><BackButton/><h1>{article.title}</h1></div>
     <ArticleByline article={article}/>
     <ArticleContent article={article}/>
