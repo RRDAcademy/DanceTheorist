@@ -15,7 +15,10 @@ if os.getenv('VERCEL'):
 INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes','django.contrib.sessions','corsheaders','rest_framework','publication.apps.PublicationConfig']
 MIDDLEWARE=['django.middleware.security.SecurityMiddleware','publication.security.APISecurityMiddleware','corsheaders.middleware.CorsMiddleware','django.contrib.sessions.middleware.SessionMiddleware','django.middleware.common.CommonMiddleware','django.middleware.csrf.CsrfViewMiddleware','django.contrib.auth.middleware.AuthenticationMiddleware','django.middleware.clickjacking.XFrameOptionsMiddleware']
 ROOT_URLCONF='config.urls'
-DATABASES={'default':dj_database_url.parse(os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL_NON_POOLING') or os.getenv('POSTGRES_URL') or 'sqlite:///'+str(BASE_DIR/'db.sqlite3'),conn_max_age=0)}
+DATABASE_URL=os.getenv('DATABASE_URL') or os.getenv('POSTGRES_URL_NON_POOLING') or os.getenv('POSTGRES_URL')
+if not DATABASE_URL:raise RuntimeError('Set DATABASE_URL (or POSTGRES_URL_NON_POOLING / POSTGRES_URL) in backend/.env.')
+if not DATABASE_URL.lower().startswith(('postgres://','postgresql://')):raise RuntimeError('The application database must be PostgreSQL. SQLite is disabled.')
+DATABASES={'default':dj_database_url.parse(DATABASE_URL,conn_max_age=0)}
 DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS']=True
 AUTH_USER_MODEL='publication.User'
 AUTH_PASSWORD_VALIDATORS=[{'NAME':'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},{'NAME':'django.contrib.auth.password_validation.MinimumLengthValidator'},{'NAME':'django.contrib.auth.password_validation.CommonPasswordValidator'},{'NAME':'django.contrib.auth.password_validation.NumericPasswordValidator'}]
@@ -29,7 +32,9 @@ CSRF_COOKIE_SECURE=not DEBUG
 SESSION_COOKIE_SAMESITE='Lax'
 SECURE_CONTENT_TYPE_NOSNIFF=True
 X_FRAME_OPTIONS='DENY'
-REST_FRAMEWORK={'NUM_PROXIES':0,'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.SessionAuthentication'],'DEFAULT_PERMISSION_CLASSES':['publication.security.ActiveEditor'],'DEFAULT_THROTTLE_CLASSES':['rest_framework.throttling.AnonRateThrottle','rest_framework.throttling.UserRateThrottle'],'DEFAULT_THROTTLE_RATES':{'anon':'100/hour','user':'2000/hour','login':'10/hour','public':'1000/minute','interaction':'30/hour','password':'10/hour','upload':'100/hour'}}
+REST_FRAMEWORK={'NUM_PROXIES':0,'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.SessionAuthentication'],'DEFAULT_PERMISSION_CLASSES':['publication.security.ActiveEditor'],'DEFAULT_THROTTLE_CLASSES':['rest_framework.throttling.AnonRateThrottle','rest_framework.throttling.UserRateThrottle'],'DEFAULT_THROTTLE_RATES':{'anon':'100/hour','user':'2000/hour','login':'10/hour','public':'1000/minute','interaction':'30/hour','comment':'5/hour','password':'10/hour','upload':'100/hour'}}
+BACKEND_PROXY_SECRET=os.getenv('BACKEND_PROXY_SECRET','')
+if os.getenv('VERCEL') and not DEBUG and not BACKEND_PROXY_SECRET:raise RuntimeError('Set BACKEND_PROXY_SECRET on the backend and both frontend projects.')
 TIME_ZONE='Africa/Johannesburg'
 USE_TZ=True
 DEFAULT_AUTO_FIELD='django.db.models.BigAutoField'

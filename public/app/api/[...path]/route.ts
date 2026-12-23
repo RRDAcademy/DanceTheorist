@@ -14,6 +14,11 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
   if(route==='stories'&&tag)url.searchParams.set('tag',tag.slice(0,100));
   try {
     const requestHeaders=new Headers({Accept:'application/json'});
+    const forwardedIp=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    if(process.env.BACKEND_PROXY_SECRET){
+      requestHeaders.set('X-DT-Proxy-Secret',process.env.BACKEND_PROXY_SECRET);
+      if(forwardedIp)requestHeaders.set('X-DT-Client-IP',forwardedIp);
+    }
     let body:BodyInit|undefined;
     if(request.method==='POST'){
       const raw=await request.text();
@@ -30,7 +35,8 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
     for(const key of ['content-disposition','retry-after']){
       const value=upstream.headers.get(key);if(value)headers.set(key,value);
     }
-    // No cookies, authorization, forwarded headers, or Set-Cookie are relayed.
+    // No cookies or authorization are relayed. The backend receives the client
+    // IP only with the server-only proxy secret attached above.
     return new Response(request.method==='HEAD'?null:upstream.body,{status:upstream.status,headers});
   } catch {
     return Response.json({detail:'The journal is temporarily unavailable.'},{status:503,headers:{'Cache-Control':'no-store'}});

@@ -18,11 +18,12 @@ Runtime Cache accepts JSON with a maximum item size of 2 MB. The backend encodes
 
 Production configuration:
 
-- Use `DEBUG=false`, a strong backend-only `DJANGO_SECRET_KEY`, exact `ALLOWED_HOSTS`, and HTTPS on all three services.
+- Use `DEBUG=false`, a strong backend-only `DJANGO_SECRET_KEY`, exact `ALLOWED_HOSTS`, and HTTPS on all three services. The application runtime requires PostgreSQL and fails to start when no PostgreSQL URL is configured; only isolated test settings use in-memory SQLite.
+- Set one strong, shared `BACKEND_PROXY_SECRET` on backend, admin, and public. Both frontend server proxies attach it alongside Vercel's client IP; Django trusts that IP only when the secret matches. Never expose this value with a `NEXT_PUBLIC_` variable.
 - Set `ADMIN_ORIGINS` to exact admin origins, including any approved preview deployments. Public origins are not administrative write origins.
 - Set `TRUST_HTTPS_PROXY=true` only if the deployment ingress strips untrusted forwarded headers and sets `X-Forwarded-Proto` itself. Otherwise configure native HTTPS; do not blindly trust client forwarding headers. Django redirects HTTP to HTTPS in production.
 - Keep Supabase buckets private and storage/database credentials backend-only. Both frontends need only `BACKEND_URL`; public additionally uses `SITE_URL`.
-- Use platform edge rate limits and request-size limits as well as application throttling. Requests proxied by Next.js can share an upstream IP; do not trust arbitrary X-Forwarded-For values to distinguish users.
+- Use platform edge rate limits and request-size limits as well as application throttling. Django does not trust arbitrary forwarded-IP headers; it accepts the client IP only from the two server-side proxies after shared-secret validation.
 - Run `python manage.py check --deploy` with production settings before deployment. HSTS includeSubDomains and preload are deliberately not enabled until every affected subdomain is confirmed HTTPS-only; deployment checks report these two optional settings. This code change does not configure your DNS, firewall, hosting ingress, backups, or monitoring.
 
 Both Next.js apps use a fresh script nonce per document request, blocking unapproved inline scripts and external scripts. Dynamic rendering is required for these nonces; caching stays in Django. Inline styles remain allowed for existing layout/editor styling. Other headers block framing, content-type sniffing and unnecessary camera/microphone/location capabilities. Development allows eval and WebSocket connections for Next.js tooling; production does not.

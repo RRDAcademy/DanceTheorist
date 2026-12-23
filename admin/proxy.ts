@@ -19,6 +19,16 @@ export async function proxy(request:NextRequest) {
   const headers=new Headers(request.headers);
   headers.set('Content-Security-Policy',policy);
   headers.set('x-nonce',nonce);
+  if(request.nextUrl.pathname.startsWith('/api/')){
+    if(process.env.BACKEND_PROXY_SECRET){
+      headers.set('X-DT-Proxy-Secret',process.env.BACKEND_PROXY_SECRET);
+      const forwardedIp=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+      if(forwardedIp)headers.set('X-DT-Client-IP',forwardedIp);
+    }
+    const response=NextResponse.next({request:{headers}});
+    response.headers.set('Cache-Control','private, no-store');
+    return response;
+  }
   const login=request.nextUrl.pathname==='/login';
   let authenticated=false;
   const session=request.cookies.get('sessionid')?.value;
@@ -36,4 +46,4 @@ export async function proxy(request:NextRequest) {
   response.headers.set('Cache-Control','private, no-store');
   return response;
 }
-export const config={matcher:['/((?!api(?:/|$)|_next/|favicon.ico|images/).*)']};
+export const config={matcher:['/((?!_next/|favicon.ico|images/).*)']};

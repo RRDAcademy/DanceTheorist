@@ -6,7 +6,7 @@ Independent publication. Next.js frontends in admin/ and public/, Django API in 
 
 Run `npm install` at the repository root. Copy each frontend .env.example to .env.local.
 Create backend/.venv with `python -m venv backend/.venv`, then install backend/requirements.txt into it.
-Copy backend/.env.example to backend/.env and replace DJANGO_SECRET_KEY with a securely generated random value. Keep DEBUG=true only locally.
+Copy backend/.env.example to backend/.env, set a PostgreSQL connection URL and replace DJANGO_SECRET_KEY with a securely generated random value. SQLite is disabled for the application runtime. Keep DEBUG=true only locally.
 From backend/, run `python manage.py migrate`, `python manage.py createcachetable`, `python manage.py seed_categories`, `python manage.py create_owner`, and `python manage.py runserver 0.0.0.0:8002` using the virtual environment.
 Run `npm run dev:public` and `npm run dev:admin` in separate terminals. Public uses port 3000 and admin uses 3001.
 
@@ -14,7 +14,7 @@ Frontends proxy /api to BACKEND_URL. This keeps session cookies on each frontend
 
 ## Deployment
 
-Create separate Vercel projects rooted in public/, admin/, and backend/. Set BACKEND_URL on each frontend. Configure backend DATABASE_URL with Supabase transaction pooler connection, ALLOWED_HOSTS with the backend hostname, ADMIN_ORIGINS with exact admin origins, and a strong DJANGO_SECRET_KEY. Use a direct or session pooler connection for migrations. Do not run migrations inside request handlers.
+Create separate Vercel projects rooted in public/, admin/, and backend/. Set BACKEND_URL and the same strong BACKEND_PROXY_SECRET on each frontend and backend project. Configure the backend PostgreSQL DATABASE_URL with Supabase transaction pooler connection, ALLOWED_HOSTS with the backend hostname, ADMIN_ORIGINS with exact admin origins, and a strong DJANGO_SECRET_KEY. Use a direct or session pooler connection for migrations. Do not run migrations inside request handlers.
 Do not deploy SQLite on Vercel. Runtime data must use PostgreSQL. Run `python manage.py createcachetable` against PostgreSQL to initialise the shared database cache used by throttling. Domain configuration comes after functional testing.
 
 ## Storage

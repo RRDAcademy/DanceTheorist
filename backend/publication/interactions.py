@@ -32,6 +32,15 @@ class InteractionThrottle(AnonRateThrottle):
     scope = 'interaction'
 
 
+class CommentThrottle(AnonRateThrottle):
+    scope = 'comment'
+
+    def allow_request(self, request, view):
+        if request.method != 'POST':
+            return True
+        return super().allow_request(request, view)
+
+
 def clean_visitor_token(value):
     if not isinstance(value, str) or len(value) > 80:
         raise ValidationError({'visitor': 'Refresh the page and try again.'})
@@ -84,12 +93,13 @@ def reactions(request, article_id):
 @api_view(['GET', 'POST'])
 @authentication_classes([])
 @permission_classes([permissions.AllowAny])
-@throttle_classes([PublicThrottle, InteractionThrottle])
+@throttle_classes([PublicThrottle, InteractionThrottle, CommentThrottle])
 def comments(request, article_id):
     article = get_object_or_404(Article, pk=article_id, status='published')
     if request.method == 'GET':
-        values = article.comments.values('id', 'name', 'body', 'created_at')
-        return Response(list(values))
+        total = article.comments.count()
+        values = article.comments.order_by('-created_at', '-id').values('id', 'name', 'body', 'created_at')[:100]
+        return Response({'comments': list(values), 'total': total, 'has_more': total > 100})
 
     visitor_hash = clean_visitor_token(request.data.get('visitor'))
     raw_body = request.data.get('body')

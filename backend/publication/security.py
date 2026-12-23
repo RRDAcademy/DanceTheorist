@@ -4,6 +4,9 @@ from django.http import JsonResponse
 from django.utils.cache import patch_vary_headers
 from rest_framework.permissions import BasePermission
 from rest_framework.throttling import UserRateThrottle
+from ipaddress import ip_address
+import hmac
+import os
 
 class ActiveEditor(BasePermission):
  def has_permission(self,request,view):
@@ -16,9 +19,21 @@ class UploadThrottle(UserRateThrottle):
 class APISecurityMiddleware:
  def __init__(self,get_response):self.get_response=get_response
  def __call__(self,request):
+  # Only the server-side frontend proxies know this shared secret. They pass
+  # Vercel's normalized client IP so DRF does not throttle every reader as the
+  # same serverless function address. Direct callers cannot spoof this header.
+  secret=getattr(settings,'BACKEND_PROXY_SECRET','')
+  supplied=request.headers.get('X-DT-Proxy-Secret','')
+  client_ip=request.headers.get('X-DT-Client-IP','')
+  trusted_proxy=bool(secret and hmac.compare_digest(supplied,secret))
+  if trusted_proxy:
+   try:request.META['REMOTE_ADDR']=str(ip_address(client_ip))
+   except ValueError:pass
   if request.path.startswith('/api/') and request.method not in ['GET','HEAD','OPTIONS']:
    origin=request.headers.get('Origin')
-   if origin and origin.rstrip('/') not in settings.ADMIN_ORIGINS:
+   if os.getenv('VERCEL') and not settings.DEBUG and not trusted_proxy:
+    response=JsonResponse({'detail':'Use the configured application gateway.'},status=403)
+   elif origin and origin.rstrip('/') not in settings.ADMIN_ORIGINS:
     response=JsonResponse({'detail':'This origin cannot perform administrative actions.'},status=403)
    else:response=self.get_response(request)
   else:response=self.get_response(request)
