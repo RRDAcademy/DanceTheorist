@@ -189,7 +189,7 @@ class SecurityAndCachingTests(TestCase):
  def test_login_cache_failure_does_not_bypass_login_protection(self):
   from unittest.mock import patch
   with patch.object(caches['default'],'add',side_effect=OSError('unavailable')):
-   response=Client().post('/api/login/',{'username':self.owner.username,'password':'test-long-password'},content_type='application/json')
+   response=Client().post('/api/login/',{'username':self.owner.username,'password':'test-long-password','turnstile_token':'test-pass'},content_type='application/json')
   self.assertEqual(response.status_code,503)
 
  def test_rolled_back_edits_do_not_invalidate_public_cache(self):
@@ -218,10 +218,10 @@ class SecurityAndCachingTests(TestCase):
   client=Client()
   with patch('publication.api.authenticate',return_value=None):
    for _ in range(10):
-    self.assertEqual(client.post('/api/login/',{'username':'target','password':'incorrect'},content_type='application/json').status_code,400)
-   response=client.post('/api/login/',{'username':'target','password':'incorrect'},content_type='application/json',HTTP_X_FORWARDED_FOR='192.0.2.123')
+    self.assertEqual(client.post('/api/login/',{'username':'target','password':'incorrect','turnstile_token':'test-pass'},content_type='application/json').status_code,400)
+   response=client.post('/api/login/',{'username':'target','password':'incorrect','turnstile_token':'test-pass'},content_type='application/json',HTTP_X_FORWARDED_FOR='192.0.2.123')
    self.assertEqual(response.status_code,429)
-   self.assertEqual(client.post('/api/login/',{'username':'another-admin','password':'incorrect'},content_type='application/json').status_code,400)
+   self.assertEqual(client.post('/api/login/',{'username':'another-admin','password':'incorrect','turnstile_token':'test-pass'},content_type='application/json').status_code,400)
 
  def test_public_summary_includes_opening_without_deferred_field_queries(self):
   self.published.body='<p>The opening of the actual story.</p>'

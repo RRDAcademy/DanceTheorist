@@ -5,11 +5,12 @@ export async function proxy(request:NextRequest) {
   const dev=process.env.NODE_ENV==='development';
   const policy=[
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev?" 'unsafe-eval'":''}`,
+    `script-src 'self' https://challenges.cloudflare.com 'nonce-${nonce}' 'strict-dynamic'${dev?" 'unsafe-eval'":''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self'${dev?' ws: wss:':''}`,
+    `connect-src 'self' https://challenges.cloudflare.com${dev?' ws: wss:':''}`,
+    'frame-src https://challenges.cloudflare.com',
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -29,7 +30,9 @@ export async function proxy(request:NextRequest) {
     response.headers.set('Cache-Control','private, no-store');
     return response;
   }
+  const authPages=['/login','/forgot-password','/reset-password','/accept-invite'];
   const login=request.nextUrl.pathname==='/login';
+  const authPage=authPages.includes(request.nextUrl.pathname);
   let authenticated=false;
   const session=request.cookies.get('sessionid')?.value;
   if(session){
@@ -39,8 +42,8 @@ export async function proxy(request:NextRequest) {
     }catch{authenticated=false}
   }
   let response:NextResponse;
-  if(!login&&!authenticated){const url=new URL('/login',request.url);url.searchParams.set('next',request.nextUrl.pathname+request.nextUrl.search);response=NextResponse.redirect(url)}
-  else if(login&&authenticated){const next=request.nextUrl.searchParams.get('next');response=NextResponse.redirect(new URL(next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')&&!next.startsWith('/login')?next:'/stories',request.url))}
+  if(!authPage&&!authenticated){const url=new URL('/login',request.url);url.searchParams.set('next',request.nextUrl.pathname+request.nextUrl.search);response=NextResponse.redirect(url)}
+  else if(authPage&&authenticated){const next=login?request.nextUrl.searchParams.get('next'):null;response=NextResponse.redirect(new URL(next&&next.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')&&!next.startsWith('/login')?next:'/stories',request.url))}
   else response=NextResponse.next({request:{headers}});
   response.headers.set('Content-Security-Policy',policy);
   response.headers.set('Cache-Control','private, no-store');

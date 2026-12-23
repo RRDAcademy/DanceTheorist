@@ -16,6 +16,18 @@ class User(AbstractUser):
   return ' '.join(part.strip() for part in [self.title,self.first_name,self.middle_name,self.last_name] if part.strip()) or self.username
  def photo_url(self):
   return f'/api/authors/{self.pk}/photo/?v={self.photo_key}' if self.photo_key else ''
+
+class AccountInvitation(models.Model):
+ email=models.EmailField()
+ role=models.CharField(max_length=10,choices=User.Role.choices)
+ token_hash=models.CharField(max_length=64,unique=True)
+ invited_by=models.ForeignKey(User,on_delete=models.CASCADE,related_name='sent_invitations')
+ created_at=models.DateTimeField(auto_now_add=True)
+ expires_at=models.DateTimeField()
+ accepted_at=models.DateTimeField(null=True,blank=True)
+ revoked_at=models.DateTimeField(null=True,blank=True)
+ class Meta:
+  indexes=[models.Index(fields=['email','expires_at'],name='invitation_email_exp_idx')]
 class Category(models.Model):
  name=models.CharField(max_length=100,unique=True)
  slug=models.SlugField(unique=True)

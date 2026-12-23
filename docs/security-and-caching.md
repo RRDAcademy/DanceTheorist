@@ -20,6 +20,7 @@ Production configuration:
 
 - Use `DEBUG=false`, a strong backend-only `DJANGO_SECRET_KEY`, exact `ALLOWED_HOSTS`, and HTTPS on all three services. The application runtime requires PostgreSQL and fails to start when no PostgreSQL URL is configured; only isolated test settings use in-memory SQLite.
 - Set one strong, shared `BACKEND_PROXY_SECRET` on backend, admin, and public. Both frontend server proxies attach it alongside Vercel's client IP; Django trusts that IP only when the secret matches. Never expose this value with a `NEXT_PUBLIC_` variable.
+- Configure Resend with backend-only `RESEND_API_KEY` and a verified `EMAIL_FROM`; set `ADMIN_URL` to the admin origin. Set backend-only `TURNSTILE_SECRET_KEY` and `TURNSTILE_ALLOWED_HOSTNAMES`, plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in both frontend projects. Production startup fails if the backend mail or Turnstile settings are absent.
 - Set `ADMIN_ORIGINS` to exact admin origins, including any approved preview deployments. Public origins are not administrative write origins.
 - Set `TRUST_HTTPS_PROXY=true` only if the deployment ingress strips untrusted forwarded headers and sets `X-Forwarded-Proto` itself. Otherwise configure native HTTPS; do not blindly trust client forwarding headers. Django redirects HTTP to HTTPS in production.
 - Keep Supabase buckets private and storage/database credentials backend-only. Both frontends need only `BACKEND_URL`; public additionally uses `SITE_URL`.
@@ -29,6 +30,8 @@ Production configuration:
 Both Next.js apps use a fresh script nonce per document request, blocking unapproved inline scripts and external scripts. Dynamic rendering is required for these nonces; caching stays in Django. Inline styles remain allowed for existing layout/editor styling. Other headers block framing, content-type sniffing and unnecessary camera/microphone/location capabilities. Development allows eval and WebSocket connections for Next.js tooling; production does not.
 
 Rich HTML is allowlisted at save and response time, including legacy database content. The Tiptap document schema parses pasted formatting into supported nodes and marks; event handlers and arbitrary HTML are not retained. Pasted/dropped image files use the backend upload validation. Stored rich text permits only selected formatting styles and internal media URLs, and article saves verify embedded media ownership. Author images and article images are decoded, pixel-limited and re-encoded with metadata stripped; SVG/HTML and fake image headers are rejected. PDFs are served as downloads with restrictive headers. Existing uploaded files are not rewritten automatically. Storage keys cannot escape the local media directory.
+
+Invitation tokens are random, stored as SHA-256 digests, single-use, and expire after seven days. Password-reset links use Django's token generator and expire after 30 minutes. Reset requests use a generic response to avoid email enumeration. Contact submissions are length-limited, sanitized as plain text, sent to the configured publication contact address, and not stored in the database. Login, account completion, reset, comments, and contact submissions require server-verified Turnstile tokens. Do not accept a client-side widget result without Siteverify; test keys must never be used in production.
 
 Validation commands:
 

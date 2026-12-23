@@ -101,6 +101,9 @@ def comments(request, article_id):
         values = article.comments.order_by('-created_at', '-id').values('id', 'name', 'body', 'created_at')[:100]
         return Response({'comments': list(values), 'total': total, 'has_more': total > 100})
 
+    from .turnstile import verify_turnstile
+    if not verify_turnstile(request, request.data.get('turnstile_token'), 'comment_submit'):
+        raise ValidationError({'detail': 'Complete the verification and try again.'})
     visitor_hash = clean_visitor_token(request.data.get('visitor'))
     raw_body = request.data.get('body')
     raw_name = request.data.get('name', '')

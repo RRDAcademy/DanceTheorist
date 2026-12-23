@@ -26,6 +26,8 @@ def sign_in(request):
  try:data=json.loads(request.body)
  except ValueError:return JsonResponse({'detail':'Invalid JSON'},status=400)
  if not isinstance(data,dict):return JsonResponse({'detail':'Invalid JSON object'},status=400)
+ from .turnstile import verify_turnstile
+ if not verify_turnstile(request,data.get('turnstile_token'),'admin_login'):return JsonResponse({'detail':'Complete the security verification and try again.'},status=400)
  username=data.get('username');password=data.get('password')
  if not isinstance(username,str) or not isinstance(password,str) or len(username)>150 or len(password)>4096:return JsonResponse({'detail':'Enter a valid username and password.'},status=400)
  from hashlib import sha256
@@ -60,7 +62,11 @@ class MediaSerializer(serializers.ModelSerializer):
  class Meta:model=Media;fields=['id','url','name','content_type','alt','caption','credit','is_cover']
 class ArticleSerializer(serializers.ModelSerializer):
  media=serializers.SerializerMethodField()
- def get_media(self,obj):return MediaSerializer(obj.media.filter(content_type__startswith='image/'),many=True).data
+ def get_media(self,obj):
+  if 'media' in getattr(obj,'_prefetched_objects_cache',{}):
+   images=[item for item in obj.media.all() if item.content_type.startswith('image/')]
+  else:images=obj.media.filter(content_type__startswith='image/')
+  return MediaSerializer(images,many=True).data
  author_name=serializers.CharField(source='author.get_full_name',read_only=True)
  author_photo_url=serializers.CharField(source='author.photo_url',read_only=True)
  published_date=serializers.SerializerMethodField()
@@ -140,22 +146,14 @@ class CategoryViewSet(viewsets.ModelViewSet):
 class OwnerOnly(permissions.BasePermission):
  def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'
 class UserSerializer(serializers.ModelSerializer):
- password=serializers.CharField(write_only=True,required=False)
  photo_url=serializers.CharField(read_only=True)
- class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','photo_url','password']
+ class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','photo_url']
  def validate(self,data):
-  if not self.instance and not data.get('password'):raise serializers.ValidationError({'password':'Required.'})
-  if data.get('password'):
-   try:validate_password(data['password'],self.instance or User(username=data.get('username','')))
-   except ValidationError as e:raise serializers.ValidationError({'password':e.messages})
   if self.instance and self.instance.role=='owner' and (data.get('role','owner')!='owner' or not data.get('is_active',True)):
    if not User.objects.filter(role='owner',is_active=True).exclude(pk=self.instance.pk).exists():raise serializers.ValidationError('Cannot remove the last active owner.')
   return data
- def create(self,data):return User.objects.create_user(**data)
  def update(self,instance,data):
-  password=data.pop('password',None)
   for key,value in data.items():setattr(instance,key,value)
-  if password:instance.set_password(password)
   instance.save();return instance
 class UserViewSet(viewsets.ModelViewSet):
  queryset=User.objects.all();serializer_class=UserSerializer;permission_classes=[OwnerOnly]
@@ -163,7 +161,7 @@ class UserViewSet(viewsets.ModelViewSet):
   with transaction.atomic():
    list(User.objects.select_for_update().filter(role='owner').values_list('id',flat=True))
    return super().update(request,*args,**kwargs)
- http_method_names=['get','post','patch','head','options']
+ http_method_names=['get','patch','head','options']
 class SettingsSerializer(serializers.ModelSerializer):
  media=serializers.SerializerMethodField()
  def get_media(self,obj):return MediaSerializer(obj.media.filter(content_type__startswith='image/'),many=True).data if obj.pk else []

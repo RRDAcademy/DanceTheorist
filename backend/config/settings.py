@@ -32,9 +32,18 @@ CSRF_COOKIE_SECURE=not DEBUG
 SESSION_COOKIE_SAMESITE='Lax'
 SECURE_CONTENT_TYPE_NOSNIFF=True
 X_FRAME_OPTIONS='DENY'
-REST_FRAMEWORK={'NUM_PROXIES':0,'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.SessionAuthentication'],'DEFAULT_PERMISSION_CLASSES':['publication.security.ActiveEditor'],'DEFAULT_THROTTLE_CLASSES':['rest_framework.throttling.AnonRateThrottle','rest_framework.throttling.UserRateThrottle'],'DEFAULT_THROTTLE_RATES':{'anon':'100/hour','user':'2000/hour','login':'10/hour','public':'1000/minute','interaction':'30/hour','comment':'5/hour','password':'10/hour','upload':'100/hour'}}
+REST_FRAMEWORK={'NUM_PROXIES':0,'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.SessionAuthentication'],'DEFAULT_PERMISSION_CLASSES':['publication.security.ActiveEditor'],'DEFAULT_THROTTLE_CLASSES':['rest_framework.throttling.AnonRateThrottle','rest_framework.throttling.UserRateThrottle'],'DEFAULT_THROTTLE_RATES':{'anon':'100/hour','user':'2000/hour','login':'10/hour','public':'1000/minute','interaction':'30/hour','comment':'5/hour','public_form':'10/hour','contact':'5/hour','password':'10/hour','upload':'100/hour'}}
 BACKEND_PROXY_SECRET=os.getenv('BACKEND_PROXY_SECRET','')
 if os.getenv('VERCEL') and not DEBUG and not BACKEND_PROXY_SECRET:raise RuntimeError('Set BACKEND_PROXY_SECRET on the backend and both frontend projects.')
+PASSWORD_RESET_TIMEOUT=1800
+TURNSTILE_SECRET_KEY=os.getenv('TURNSTILE_SECRET_KEY','')
+TURNSTILE_ALLOWED_HOSTNAMES=[host.strip().lower() for host in os.getenv('TURNSTILE_ALLOWED_HOSTNAMES','').split(',') if host.strip()]
+RESEND_API_KEY=os.getenv('RESEND_API_KEY','')
+EMAIL_FROM=os.getenv('EMAIL_FROM','')
+ADMIN_URL=os.getenv('ADMIN_URL','')
+if os.getenv('VERCEL') and not DEBUG:
+ missing=[name for name,value in [('RESEND_API_KEY',RESEND_API_KEY),('EMAIL_FROM',EMAIL_FROM),('ADMIN_URL',ADMIN_URL),('TURNSTILE_SECRET_KEY',TURNSTILE_SECRET_KEY),('TURNSTILE_ALLOWED_HOSTNAMES',TURNSTILE_ALLOWED_HOSTNAMES)] if not value]
+ if missing:raise RuntimeError('Set required backend environment variables: '+', '.join(missing))
 TIME_ZONE='Africa/Johannesburg'
 USE_TZ=True
 DEFAULT_AUTO_FIELD='django.db.models.BigAutoField'

@@ -5,11 +5,12 @@ export function proxy(request:NextRequest) {
   const dev=process.env.NODE_ENV==='development';
   const policy=[
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev?" 'unsafe-eval'":''}`,
+    `script-src 'self' https://challenges.cloudflare.com 'nonce-${nonce}' 'strict-dynamic'${dev?" 'unsafe-eval'":''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self'${dev?' ws: wss:':''}`,
+    `connect-src 'self' https://challenges.cloudflare.com${dev?' ws: wss:':''}`,
+    'frame-src https://challenges.cloudflare.com',
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

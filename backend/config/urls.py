@@ -16,6 +16,7 @@ urlpatterns += [path('api/profile/',profiles.profile),path('api/profile/photo/',
 
 from publication import public_api
 from publication import interactions
+from publication import auth_flows
 urlpatterns += [
  path('api/public/stories/',public_api.stories),
  path('api/public/stories/<int:pk>/',public_api.article),
@@ -29,6 +30,14 @@ urlpatterns += [
  path('api/comments/',interactions.admin_comments),
  path('api/comments/<int:comment_id>/',interactions.delete_comment),
  path('api/stories/<int:article_id>/reactions/',interactions.admin_reactions),
+ path('api/invitations/',auth_flows.invitations),
+ path('api/invitations/<int:invitation_id>/resend/',auth_flows.resend_invitation),
+ path('api/invitations/<int:invitation_id>/',auth_flows.revoke_invitation),
+ path('api/invitations/accept/details/',auth_flows.invitation_details),
+ path('api/invitations/accept/',auth_flows.accept_invitation),
+ path('api/password-reset/',auth_flows.request_password_reset),
+ path('api/password-reset/confirm/',auth_flows.confirm_password_reset),
+ path('api/public/contact/',auth_flows.contact),
 ]
 
 urlpatterns += [path('api/media/<int:pk>/cover/',api.set_cover)]

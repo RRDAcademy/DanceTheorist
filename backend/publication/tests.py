@@ -35,7 +35,7 @@ class PublishingTests(TestCase):
  def test_cookie_login_and_logout(self):
   client=Client(enforce_csrf_checks=True)
   token=client.get('/api/csrf/').json()['csrfToken']
-  response=client.post('/api/login/',data={'username':'owner','password':'test-long-password'},content_type='application/json',HTTP_X_CSRFTOKEN=token)
+  response=client.post('/api/login/',data={'username':'owner','password':'test-long-password','turnstile_token':'test-pass'},content_type='application/json',HTTP_X_CSRFTOKEN=token)
   self.assertEqual(response.status_code,200)
   self.assertEqual(client.get('/api/me/').json()['role'],'owner')
  def test_editor_can_save_publication_formatting_for_public_readers(self):
