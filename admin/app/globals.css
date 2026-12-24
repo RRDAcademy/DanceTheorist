@@ -13,7 +13,7 @@
 .sidebar-account{margin-top:auto;padding:24px 10px 0;border-top:1px solid #d6cbc0;display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center}
 .account-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#dfd0c6;color:#790d20;font-family:Georgia,serif;font-size:22px}
 .sidebar-account strong{display:block;font-size:14px;overflow-wrap:anywhere}.sidebar-account span{display:block;font-size:12px;text-transform:capitalize;color:#74655e}
-.sidebar-signout{grid-column:1/-1;justify-content:flex-start;width:100%;gap:14px;padding:10px 8px;text-align:left;font:400 16px/1.5 Arial,sans-serif}.sidebar-signout>span{width:22px;font-size:22px;text-align:center;line-height:1;flex:none}
+.sidebar-signout{grid-column:1/-1;justify-content:flex-start;width:100%;gap:14px;padding:10px 6px;text-align:left;font:400 16px/1.5 Arial,sans-serif}.sidebar-signout>span{width:22px;font-size:22px;text-align:center;line-height:1;flex:none}
 .admin-workspace{min-width:0}.workspace-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 5%;border-bottom:1px solid #e3dcd3}
 .workspace-header small{font-size:10px}.workspace-header h2{margin:4px 0 0;font-size:28px;font-weight:normal}.workspace-label{font-size:13px;color:#74655e}
 .admin-content{max-width:none;width:100%;padding:24px 2%;margin:0}.admin-content .hero{padding:16px 0 40px}.admin-content .hero h1{font-size:clamp(2.5rem,4.5vw,4.5rem);margin:24px 0}.admin-content .editor{width:100%;max-width:none}.admin-content .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
@@ -134,7 +134,7 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
  .admin-sidebar .sidebar-navigation a>span{width:22px;font-size:21px}
  .admin-sidebar .sidebar-account{margin-top:24px;padding:18px 4px 0;grid-template-columns:40px minmax(0,1fr);gap:10px}
  .admin-sidebar .account-avatar{width:40px;height:40px;font-size:22px}
- .admin-sidebar .sidebar-signout{grid-column:1/-1;gap:12px;padding:10px 8px;font-size:16px}
+ .admin-sidebar .sidebar-signout{grid-column:1/-1;gap:12px;padding:10px 10px;font-size:16px}
  .mobile-menu-close{position:absolute;top:24px;right:16px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid #d9c6b8;background:transparent;color:#790d20;font-size:26px;line-height:1}
  .mobile-menu-scrim{position:fixed;z-index:119;inset:0;display:block;width:100%;height:100%;padding:0;border:0;border-radius:0;background:#1f151477}
  .workspace-header{justify-content:flex-start;gap:12px;padding:18px 20px}
