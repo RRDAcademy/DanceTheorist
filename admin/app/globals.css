@@ -215,7 +215,9 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 }
 @media(max-width:600px){.stories-table .data-table td:first-child>.story-table-story{width:100%;max-width:100%}}
 
-.admin-sidebar .sidebar-account .sidebar-signout{justify-content:flex-start;text-align:left}
+.admin-sidebar .sidebar-account .sidebar-signout{justify-content:flex-start;gap:12px;padding:10px 0;border:0;text-align:left}
+.admin-sidebar .sidebar-account .sidebar-signout .sidebar-signout-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;color:inherit}
+.admin-sidebar .sidebar-account .sidebar-signout .sidebar-signout-icon svg{display:block;width:20px;height:20px}
 .account-mobile-name{display:none}
 @media(max-width:600px){
  .accounts-data-table .data-table tbody tr{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:12px 0;border:0;border-radius:0;background:transparent}
