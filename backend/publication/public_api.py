@@ -86,7 +86,11 @@ def settings(request):
  def load():
   value=PublicationSettings.objects.filter(pk=1).first()
   if not value:return {'about':'','contact_email':''}
-  serializer=SettingsSerializer(value);serializer.fields.pop('media',None);return serializer.data
+  serializer=SettingsSerializer(value);data=serializer.data
+  import re
+  ids={int(pk) for pk in re.findall(r'data-media-id=["\']([0-9]+)["\']',data['about'])}
+  data['media']=MediaSerializer(value.media.filter(pk__in=ids,content_type__startswith='image/'),many=True).data
+  return data
  return Response(cached_public('settings',load))
 
 @public_read

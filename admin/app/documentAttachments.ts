@@ -1,4 +1,4 @@
-export type StoredMedia={id:number;url:string;name:string;alt:string;caption:string;credit:string;content_type:string;is_cover:boolean};
+export type StoredMedia={id:number;url:string;preview?:string;name:string;alt:string;caption:string;credit:string;content_type:string;is_cover:boolean};
 export function hasBodyText(html:string){const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('figcaption,script,style').forEach(node=>node.remove());return !!doc.body.textContent?.replace(/\u00a0/g,' ').trim()}
 export function documentForm(payload:Record<string,unknown>,field:'body'|'about',images:Map<string,File>){
  const html=String(payload[field]||'');const doc=new DOMParser().parseFromString(html,'text/html');const ids=new Set(Array.from(doc.querySelectorAll('figure[data-upload-id]'),node=>node.getAttribute('data-upload-id')||''));

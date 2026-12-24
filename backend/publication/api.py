@@ -62,7 +62,7 @@ class CategorySerializer(serializers.ModelSerializer):
 class MediaSerializer(serializers.ModelSerializer):
  url=serializers.SerializerMethodField()
  def get_url(self,obj):return '/api/media/'+str(obj.pk)+'/'
- class Meta:model=Media;fields=['id','url','name','content_type','alt','caption','credit','is_cover']
+ class Meta:model=Media;fields=['id','url','preview','name','content_type','alt','caption','credit','is_cover']
 class ArticleSerializer(serializers.ModelSerializer):
  media=serializers.SerializerMethodField()
  def get_media(self,obj):
@@ -72,6 +72,7 @@ class ArticleSerializer(serializers.ModelSerializer):
   return MediaSerializer(images,many=True).data
  author_name=serializers.CharField(source='author.get_full_name',read_only=True)
  author_photo_url=serializers.CharField(source='author.photo_url',read_only=True)
+ author_photo_preview=serializers.CharField(source='author.photo_preview',read_only=True)
  published_date=serializers.SerializerMethodField()
  published_time=serializers.SerializerMethodField()
  display_timezone=serializers.SerializerMethodField()
@@ -82,7 +83,7 @@ class ArticleSerializer(serializers.ModelSerializer):
  category_slug=serializers.CharField(source='category.slug',read_only=True)
  class Meta:
   model=Article
-  fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','status','author_name','author_photo_url','published_at','published_date','published_time','display_timezone','created_at','updated_at']
+  fields=['media','id','title','slug','body','references','category','category_name','category_slug','tags','status','author_name','author_photo_url','author_photo_preview','published_at','published_date','published_time','display_timezone','created_at','updated_at']
   read_only_fields=['slug','published_at','created_at','updated_at']
   extra_kwargs={'status':{'required':True}}
  def create(self,validated_data):
@@ -185,7 +186,8 @@ class OwnerOnly(permissions.BasePermission):
  def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'
 class UserSerializer(serializers.ModelSerializer):
  photo_url=serializers.CharField(read_only=True)
- class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','photo_url']
+ photo_preview=serializers.CharField(read_only=True)
+ class Meta:model=User;fields=['id','username','first_name','last_name','role','is_active','photo_url','photo_preview']
  def validate(self,data):
   if self.instance and self.instance.role=='owner' and (data.get('role','owner')!='owner' or not data.get('is_active',True)):
    if not User.objects.filter(role='owner',is_active=True).exclude(pk=self.instance.pk).exists():raise serializers.ValidationError('Cannot remove the last active owner.')
@@ -237,9 +239,10 @@ def upload(request):
  f=request.FILES.get('file')
  if not f or f.size>4_000_000:return Response({'detail':'Choose a file under 4 MB.'},status=400)
  data=f.read()
- from .images import clean_image
+ from .images import clean_image,make_placeholder
  import io
- try:data=clean_image(io.BytesIO(data))
+ try:
+  data=clean_image(io.BytesIO(data));preview=make_placeholder(data)
  except Exception:return Response({'detail':'Choose a valid image file.'},status=400)
  kind='image/webp';ext='webp'
  publication=None;article=None
@@ -261,7 +264,7 @@ def upload(request):
   if article:Article.objects.select_for_update().get(pk=article.pk)
   else:PublicationSettings.objects.select_for_update().get(pk=publication.pk)
   if is_cover:Media.objects.filter(article=article,is_cover=True).update(is_cover=False)
-  item=Media.objects.create(article=article,publication=publication,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=is_cover)
+  item=Media.objects.create(article=article,publication=publication,provider=config.STORAGE_BACKEND,key=key,name=f.name[:250],content_type=kind,preview=preview,alt=request.data.get('alt','')[:300],caption=request.data.get('caption','')[:500],credit=request.data.get('credit','')[:300],is_cover=is_cover)
  return Response(MediaSerializer(item).data,status=201)
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])

@@ -17,10 +17,11 @@ from .storage import storage
 
 class ProfileSerializer(serializers.ModelSerializer):
  photo_url=serializers.CharField(read_only=True)
+ photo_preview=serializers.CharField(read_only=True)
  display_name=serializers.CharField(source='get_full_name',read_only=True)
  class Meta:
   model=User
-  fields=['id','username','role','title','first_name','middle_name','last_name','email','phone_country','phone_number','photo_url','display_name']
+  fields=['id','username','role','title','first_name','middle_name','last_name','email','phone_country','phone_number','photo_url','photo_preview','display_name']
   read_only_fields=['id','username','role','photo_url','display_name']
   extra_kwargs={'first_name':{'allow_blank':False},'last_name':{'allow_blank':False},'email':{'allow_blank':False}}
  def validate_phone_country(self,value):
@@ -74,9 +75,11 @@ def prepare_photo(file):
 @api_view(['POST','DELETE'])
 @throttle_classes([UploadThrottle])
 def profile_photo(request):
- key=''
+ key='';preview=''
  if request.method=='POST':
   data=prepare_photo(request.FILES.get('photo'))
+  from .images import make_placeholder
+  preview=make_placeholder(data)
   key='authors/'+str(uuid.uuid4())+'.jpg'
   try:storage().put(key,data,'image/jpeg')
   except Exception:return Response({'detail':'Photo storage is unavailable. Please try again.'},status=503)
@@ -95,7 +98,8 @@ def profile_photo(request):
      raise error from None
    user.photo_key=key
    user.photo_provider=settings.STORAGE_BACKEND if key else ''
-   user.save(update_fields=['photo_key','photo_provider'])
+   user.photo_preview=preview
+   user.save(update_fields=['photo_key','photo_provider','photo_preview'])
  except Exception:
   if old_key and old_data is not None:
    try:storage(old_provider).put(old_key,old_data,'image/jpeg')

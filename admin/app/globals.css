@@ -117,3 +117,7 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 .auth-invite-details{padding:12px 14px;background:#eee8e0;border-radius:6px}
 .turnstile-widget{min-height:65px;margin:16px 0}.turnstile-unavailable{padding:12px;background:#f3e9de;color:#790d20;font-size:13px}
 @media(max-width:760px){.auth-brand-logo{width:min(340px,100%);margin:-24px auto 44px}.auth-screen .login-form-content h1.auth-screen-title{font-size:clamp(2rem,9vw,3rem);margin-bottom:24px}}
+
+.progressive-image{background-repeat:no-repeat;background-position:center;background-size:cover;opacity:.01;transition:opacity 260ms ease}.progressive-image.is-loaded{opacity:1}
+
+.rich-document figure img.progressive-image{opacity:.01}.rich-document figure img.progressive-image.is-loaded{opacity:1}

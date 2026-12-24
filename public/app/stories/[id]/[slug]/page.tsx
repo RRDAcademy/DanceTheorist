@@ -8,7 +8,7 @@ import type {Metadata} from 'next';
 import type {AuthorInfo} from '../../../ArticleByline';
 
 type Params=Promise<{id:string;slug:string}>;
-type Story=AuthorInfo&{id:number;title:string;slug:string;body:string;references?:string;media?:{id:number;url:string;alt:string;content_type:string;is_cover:boolean}[]};
+type Story=AuthorInfo&{id:number;title:string;slug:string;body:string;references?:string;media?:{id:number;url:string;preview?:string;alt:string;content_type:string;is_cover:boolean}[]};
 const publishedStory=cache(async(id:string):Promise<Story>=>{
   if(!/^[1-9]\d*$/.test(id))notFound();
   const response=await fetch(`${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/stories/${encodeURIComponent(id)}/?published=1`,{cache:'no-store'});

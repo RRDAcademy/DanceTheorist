@@ -6,7 +6,7 @@ import ConfirmationDialog from './ConfirmationDialog';
 import AvatarCropDialog from './AvatarCropDialog';
 import Button from './Button';
 
-export type Profile={id:number;username:string;role:string;title:string;first_name:string;middle_name:string;last_name:string;email:string;phone_country:string;phone_number:string;photo_url:string;display_name:string};
+export type Profile={id:number;username:string;role:string;title:string;first_name:string;middle_name:string;last_name:string;email:string;phone_country:string;phone_number:string;photo_url:string;photo_preview:string;display_name:string};
 type ProfileDetails=Pick<Profile,'title'|'first_name'|'middle_name'|'last_name'|'email'|'phone_country'|'phone_number'>;
 type Country={region:string;calling_code:string;name:string};
 
@@ -53,7 +53,7 @@ export default function ProfileEditor({profile,busy,editingDetails,editingPhoto,
 
   return <section className="editor profile-editor"><ConfirmationDialog open={confirmRemove} title="Remove profile photo?" message="Permanently delete your current profile photo? This cannot be undone." confirmLabel="Remove photo" busy={busy} onCancel={()=>setConfirmRemove(false)} onConfirm={async()=>{if(await onPhoto(null)){setConfirmRemove(false);onEditingPhotoChange(false)}}}/><AvatarCropDialog file={cropFile} onCancel={()=>setCropFile(null)} onSave={async file=>{if(await onPhoto(file)){setCropFile(null);onEditingPhotoChange(false)}}}/>
     <p>Username · {profile.username} · {profile.role}</p>
-    <div className="profile-photo"><AuthorAvatar src={profile.photo_url} name={profile.display_name}/><strong className="profile-photo-name">{fullName}</strong></div>
+    <div className="profile-photo"><AuthorAvatar src={profile.photo_url} preview={profile.photo_preview} name={profile.display_name}/><strong className="profile-photo-name">{fullName}</strong></div>
     {editingPhoto&&<div className="profile-photo-upload"><label>{profile.photo_url?'Replace current photo':'Add a profile photo'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)setCropFile(file)}}/></label><p className="field-help">PNG, JPEG or WebP. Drag and zoom the round crop, then save it.</p><div className="profile-photo-edit-actions"><Button type="button" variant="secondary" size="small" disabled={busy} onClick={()=>{onEditingPhotoChange(false);setCropFile(null)}}>Cancel</Button>{profile.photo_url&&<Button type="button" variant="danger" size="small" disabled={busy} onClick={()=>setConfirmRemove(true)}>Remove current photo</Button>}</div></div>}
     {!editingDetails&&<section className="profile-details-view" aria-label="Personal details">
       <h3>Personal details</h3>

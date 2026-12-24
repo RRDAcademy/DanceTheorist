@@ -8,14 +8,14 @@ import AuthorAvatar from './AuthorAvatar';
 import Button from './Button';
 import Dropdown from './Dropdown';
 
-export type ManagedAccount={id:number;username:string;first_name:string;last_name:string;role:string;is_active:boolean;photo_url?:string};
+export type ManagedAccount={id:number;username:string;first_name:string;last_name:string;role:string;is_active:boolean;photo_url?:string;photo_preview?:string};
 export type ManagedInvitation={id:number;email:string;role:string;status:'Pending'|'Accepted'|'Expired'|'Revoked';created_at:string;expires_at:string};
 type NewInvitation={email:string;role:string};
 export default function AccountsPanel({accounts,invitations,loading,busy,inviteOpen,onInviteOpenChange,onInvite,onToggle,onResend,onRevoke}:{accounts:ManagedAccount[];invitations:ManagedInvitation[];loading:boolean;busy:boolean;inviteOpen:boolean;onInviteOpenChange:(open:boolean)=>void;onInvite:(data:NewInvitation)=>Promise<boolean>;onToggle:(account:ManagedAccount)=>void;onResend:(invitation:ManagedInvitation)=>void;onRevoke:(invitation:ManagedInvitation)=>void}){
  const[role,setRole]=useState('admin');const[revokeTarget,setRevokeTarget]=useState<ManagedInvitation|null>(null);
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();const email=String(new FormData(event.currentTarget).get('email')||'');if(await onInvite({email,role})){onInviteOpenChange(false);setRole('admin')}}
  const accountColumns=[
-  {key:'username',heading:'Username',render:(account:ManagedAccount)=><span className="account-identity"><AuthorAvatar src={account.photo_url} name={[account.first_name,account.last_name].filter(Boolean).join(' ')||account.username}/><strong>{account.username}</strong></span>},
+  {key:'username',heading:'Username',render:(account:ManagedAccount)=><span className="account-identity"><AuthorAvatar src={account.photo_url} preview={account.photo_preview} name={[account.first_name,account.last_name].filter(Boolean).join(' ')||account.username}/><strong>{account.username}</strong></span>},
   {key:'name',heading:'Name',render:(account:ManagedAccount)=>[account.first_name,account.last_name].filter(Boolean).join(' ')||'—'},
   {key:'role',heading:'Role',render:(account:ManagedAccount)=><span className="account-role">{account.role}</span>},
   {key:'status',heading:'Status',render:(account:ManagedAccount)=><span className={'account-status '+(account.is_active?'is-active':'is-inactive')}>{account.is_active?'Active':'Inactive'}</span>},

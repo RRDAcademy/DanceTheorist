@@ -12,6 +12,7 @@ class User(AbstractUser):
  phone_number=models.CharField(max_length=30,blank=True)
  photo_key=models.CharField(max_length=250,blank=True)
  photo_provider=models.CharField(max_length=20,blank=True)
+ photo_preview=models.TextField(blank=True)
  def get_full_name(self):
   return ' '.join(part.strip() for part in [self.title,self.first_name,self.middle_name,self.last_name] if part.strip()) or self.username
  def photo_url(self):
@@ -64,6 +65,7 @@ class Media(models.Model):
  key=models.CharField(max_length=300)
  name=models.CharField(max_length=250)
  content_type=models.CharField(max_length=100)
+ preview=models.TextField(blank=True)
  alt=models.CharField(max_length=300,blank=True)
  caption=models.CharField(max_length=500,blank=True)
  credit=models.CharField(max_length=300,blank=True)
