@@ -89,3 +89,5 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 .progressive-image{background-repeat:no-repeat;background-position:center;background-size:cover;opacity:.01;transition:opacity 260ms ease}.progressive-image.is-loaded{opacity:1}.loading-image-space{background:#eee8e0}
 
 .rich-document figure img.progressive-image{opacity:.01}.rich-document figure img.progressive-image.is-loaded{opacity:1}
+
+.homepage-search-status{margin:4px 0 -20px;color:#74655e;font-size:12px}

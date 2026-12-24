@@ -12,6 +12,8 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
   if(route==='stories'&&category)url.searchParams.set('category',category);
   const tag=request.nextUrl.searchParams.get('tag');
   if(route==='stories'&&tag)url.searchParams.set('tag',tag.slice(0,100));
+  const query=request.nextUrl.searchParams.get('q')?.trim();
+  if(route==='stories'&&query)url.searchParams.set('q',query.slice(0,100));
   try {
     const requestHeaders=new Headers({Accept:'application/json'});
     const forwardedIp=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();

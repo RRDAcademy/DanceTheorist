@@ -8,6 +8,8 @@ from rest_framework.exceptions import ValidationError,APIException
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from django.core.cache import caches
+from django.db.models import Q,TextField,Value
+from django.db.models.functions import Cast,Concat
 from .models import Article,Category,Media,PublicationSettings,User,AppreciatedVideo
 from .api import ArticleSerializer,CategorySerializer,MediaSerializer,SettingsSerializer
 from .public_cache import cached_public,logger
@@ -51,15 +53,23 @@ def stories(request):
  # strings cannot select drafts or create unbounded cache-key variations.
  category=request.query_params.get('category','')
  tag=request.query_params.get('tag','')[:100]
+ search=request.query_params.get('q','').strip()
  if len(category)>100:raise ValidationError('Category is too long.')
+ if len(search)>100:raise ValidationError('Search text must be 100 characters or fewer.')
  def load():
   queryset=published().defer('references')
   if category:queryset=queryset.filter(category__slug=category)
   if tag:
-   from django.db.models import Q
    queryset=queryset.filter(Q(tags__icontains=tag)|Q(body__icontains='#'+tag))
+  if search:
+   queryset=queryset.annotate(searchable_tags=Cast('tags',output_field=TextField()),full_author_name=Concat('author__first_name',Value(' '),'author__middle_name',Value(' '),'author__last_name',output_field=TextField())).filter(
+    Q(title__icontains=search)|Q(body__icontains=search)|Q(category__name__icontains=search)|
+    Q(author__username__icontains=search)|Q(author__first_name__icontains=search)|
+    Q(author__middle_name__icontains=search)|Q(author__last_name__icontains=search)|
+    Q(full_author_name__icontains=search)|Q(searchable_tags__icontains=search)
+   )
   return ArticleSummarySerializer(queryset,many=True).data
- return Response(cached_public('stories:'+category+':tag:'+tag,load))
+ return Response(cached_public('stories:'+category+':tag:'+tag+':q:'+search,load))
 
 @public_read
 def article(request,pk):
