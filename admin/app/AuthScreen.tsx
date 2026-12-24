@@ -5,7 +5,7 @@ import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import Button from './Button';
 import TurnstileWidget from '../../shared/TurnstileWidget';
-import {clearInvalidField,validateNativeForm} from '../../shared/FormValidation';
+import {clearInvalidField,FieldLabel,validateNativeForm} from '../../shared/FormValidation';
 
 type Mode='login'|'forgot'|'reset'|'invite';
 async function post(path:string,data:Record<string,unknown>){
@@ -60,7 +60,7 @@ export default function AuthScreen({mode,onLogin,busy=false,error=''}:{mode:Mode
         router.replace('/login?reset=complete');return;
       }else{
         const params=new URLSearchParams(window.location.search);
-        await post('invitations/accept/',{token:params.get('token'),username:values.username,first_name:values.first_name,last_name:values.last_name,password:values.password,confirm_password:values.confirm_password,turnstile_token:turnstileToken});
+        await post('invitations/accept/',{token:params.get('token'),first_name:values.first_name,last_name:values.last_name,password:values.password,confirm_password:values.confirm_password,turnstile_token:turnstileToken});
         router.replace('/login?invited=complete');return;
       }
     }catch(reason){setLocalError(reason instanceof Error?reason.message:'The request could not be completed. Please try again.')}
@@ -70,7 +70,7 @@ export default function AuthScreen({mode,onLogin,busy=false,error=''}:{mode:Mode
     login:{title:'Sign in',description:'Sign in to your writing space.',submit:'Sign in',action:'admin_login'},
     forgot:{title:'Reset your password',description:'Enter the email address on your account and we’ll send a reset link if it matches.',submit:'Send reset link',action:'password_reset_request'},
     reset:{title:'Choose a new password',description:'Set a new password for your account.',submit:'Update password',action:'password_reset_confirm'},
-    invite:{title:'Finish your account',description:'Choose your username and password to join DanceTheorist.',submit:'Complete account',action:'invite_accept'},
+    invite:{title:'Finish your account',description:'Choose your name and password to join DanceTheorist.',submit:'Complete account',action:'invite_accept'},
   }[mode];
   return <main className="login-page auth-screen"><section className="login-form-panel"><div className="login-form-content">
     <img className="auth-brand-logo" src="/images/logo.png" alt="DanceTheorist" />
@@ -78,10 +78,10 @@ export default function AuthScreen({mode,onLogin,busy=false,error=''}:{mode:Mode
     {mode!=='login'&&<p>{config.description}</p>}
     {mode==='invite'&&invite&&<p className="auth-invite-details">Invitation for <strong>{invite.email}</strong> · {invite.role}</p>}
     {mode==='invite'&&inviteLoading?<p role="status">Checking invitation…</p>:mode==='invite'&&!invite?<p role="alert" className="error">{localError||'This invitation is invalid or expired. Ask the owner to send a new invitation.'}</p>:<form noValidate onInputCapture={event=>{clearInvalidField(event.target);setLocalError('')}} onSubmit={submit}>
-      {mode==='login'&&<><label>Username<input name="username" autoComplete="username" required/></label><div className="auth-password-label"><label htmlFor="login-password">Password</label><Link href="/forgot-password">Forgot password?</Link></div><div className="password-field"><input id="login-password" name="password" type={showPassword?'text':'password'} autoComplete="current-password" required/><Button variant="icon" size="small" className="password-toggle" type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} aria-controls="login-password" onClick={()=>setShowPassword(value=>!value)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>{showPassword&&<path d="m3 3 18 18"/>}</svg></Button></div></>}
+      {mode==='login'&&<><label>Username or email<input name="username" type="text" autoComplete="username" required/></label><div className="auth-password-label"><label htmlFor="login-password">Password</label><Link href="/forgot-password">Forgot password?</Link></div><div className="password-field"><input id="login-password" name="password" type={showPassword?'text':'password'} autoComplete="current-password" required/><Button variant="icon" size="small" className="password-toggle" type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} aria-controls="login-password" onClick={()=>setShowPassword(value=>!value)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>{showPassword&&<path d="m3 3 18 18"/>}</svg></Button></div></>}
       {mode==='forgot'&&<label>Email address<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
       {mode==='reset'&&<><label>New password<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label><label>Confirm new password<input name="confirm_password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label></>}
-      {mode==='invite'&&<><label>Username<input name="username" autoComplete="username" minLength={1} maxLength={150} required/></label><label>First name<input name="first_name" autoComplete="given-name" maxLength={150} required/></label><label>Surname<input name="last_name" autoComplete="family-name" maxLength={150} required/></label><label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label><label>Confirm password<input name="confirm_password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label></>}
+      {mode==='invite'&&<><label><FieldLabel required>First name</FieldLabel><input name="first_name" autoComplete="given-name" maxLength={150} required/></label><label><FieldLabel required>Surname</FieldLabel><input name="last_name" autoComplete="family-name" maxLength={150} required/></label><label><FieldLabel required>Password</FieldLabel><input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label><label><FieldLabel required>Confirm password</FieldLabel><input name="confirm_password" type="password" autoComplete="new-password" minLength={8} maxLength={4096} required/></label></>}
       {mode!=='invite'||invite?<TurnstileWidget action={config.action} resetKey={resetKey} onToken={setTurnstileToken} onError={()=>setLocalError('Security verification could not load. Refresh the page and try again.')}/>:null}
       {(localError||error)&&<p role="alert" className="error">{localError||error}</p>}{completion&&<p role="status" className="notice">{completion}</p>}{notice&&<p role="status" className="notice">{notice}</p>}
       <Button type="submit" loading={working} loadingText={mode==='login'?'Signing in…':'Working…'} disabled={working||!turnstileToken}>{config.submit}</Button>

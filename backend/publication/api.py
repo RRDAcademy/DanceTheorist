@@ -29,7 +29,7 @@ def sign_in(request):
  from .turnstile import verify_turnstile
  if not verify_turnstile(request,data.get('turnstile_token'),'admin_login'):return JsonResponse({'detail':'Complete the security verification and try again.'},status=400)
  username=data.get('username');password=data.get('password')
- if not isinstance(username,str) or not isinstance(password,str) or len(username)>150 or len(password)>4096:return JsonResponse({'detail':'Enter a valid username and password.'},status=400)
+ if not isinstance(username,str) or not isinstance(password,str) or len(username)>254 or len(password)>4096:return JsonResponse({'detail':'Enter a valid username or email address and password.'},status=400)
  from hashlib import sha256
  address=request.META.get('REMOTE_ADDR','unknown')
  identity=sha256(username.casefold().encode()).hexdigest()
@@ -42,7 +42,11 @@ def sign_in(request):
     cache.set(key,1,600);attempts=1
   except Exception:return JsonResponse({'detail':'Sign-in is temporarily unavailable. Please try again.'},status=503)
   if attempts>limit:return JsonResponse({'detail':'Too many attempts. Try again later.'},status=429)
- user=authenticate(request,username=username,password=password)
+ user=User.objects.filter(username__iexact=username).first()
+ if user is None:
+  email_matches=list(User.objects.filter(email__iexact=username).order_by('pk')[:2])
+  if len(email_matches)==1:user=email_matches[0]
+ if user is not None:user=authenticate(request,username=user.username,password=password)
  if user is None:return JsonResponse({'detail':'Invalid credentials'},status=400)
  login(request,user)
  zone=ZoneInfo('Africa/Johannesburg')

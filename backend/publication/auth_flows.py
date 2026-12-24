@@ -109,6 +109,8 @@ def invitations(request):
         return Response({'detail': 'Enter a valid email address.'}, status=400)
     if User.objects.filter(email__iexact=email).exists():
         return Response({'detail': 'An account already uses that email address.'}, status=400)
+    if User.objects.filter(username__iexact=email).exists():
+        return Response({'detail': 'This email conflicts with an existing username. Contact the owner.'}, status=400)
 
     raw_token = secrets.token_urlsafe(32)
     now = timezone.now()
@@ -188,12 +190,11 @@ def accept_invitation(request):
     if not verify_turnstile(request, request.data.get('turnstile_token'), 'invite_accept'):
         return Response({'detail': 'Complete the verification and try again.'}, status=400)
     token = request.data.get('token')
-    username = request.data.get('username')
     first_name = request.data.get('first_name', '')
     last_name = request.data.get('last_name', '')
     password = request.data.get('password')
     confirm = request.data.get('confirm_password')
-    if not all(isinstance(value, str) for value in (username, first_name, last_name, password, confirm)):
+    if not all(isinstance(value, str) for value in (first_name, last_name, password, confirm)):
         return Response({'detail': 'Complete all required account fields.'}, status=400)
     if password != confirm:
         return Response({'detail': 'The passwords do not match.'}, status=400)
@@ -203,9 +204,11 @@ def accept_invitation(request):
             raise Http404('This invitation is invalid, expired, or already used.')
         if User.objects.filter(email__iexact=item.email).exists():
             return Response({'detail': 'An account already uses this invitation email. Contact the owner.'}, status=400)
-        user = User(username=username.strip(), email=item.email, first_name=first_name.strip(), last_name=last_name.strip(), role=item.role)
+        if User.objects.filter(username__iexact=item.email).exists():
+            return Response({'detail': 'This email conflicts with an existing username. Contact the owner.'}, status=400)
+        user = User(username=item.email, email=item.email, first_name=first_name.strip(), last_name=last_name.strip(), role=item.role)
         try:
-            user.full_clean(exclude=['password'])
+            user.full_clean(exclude=['password', 'username'])
             validate_password(password, user)
         except ValidationError as error:
             return Response({'detail': error.messages}, status=400)

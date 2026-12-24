@@ -28,7 +28,7 @@ export default function AccountsPanel({accounts,invitations,loading,busy,inviteO
   {loading?<AccountTableSkeleton/>:<DataTable className="accounts-data-table" columns={accountColumns} rows={accountRows} rowKey={row=>row.kind+'-'+row.id} emptyMessage="No users or pending invitations yet."/>}
   <ConfirmationDialog open={!!revokeTarget} title="Revoke invitation?" message={revokeTarget?`Revoke the invitation sent to ${revokeTarget.email}? Its link will stop working.`:''} confirmLabel="Revoke invitation" busy={busy} onCancel={()=>setRevokeTarget(null)} onConfirm={()=>{const item=revokeTarget;if(!item)return;setRevokeTarget(null);onRevoke(item)}}/>
   <ModalDialog open={inviteOpen} title="Invite an account" busy={busy} onClose={()=>{if(!busy)onInviteOpenChange(false)}}><form className="account-invite-form" noValidate onInputCapture={event=>{clearInvalidField(event.target);setFormError('')}} onSubmit={event=>void submit(event)}>
-   <p>We’ll email a one-use invitation link. They’ll choose their username and password.</p>
+   <p>We’ll email a one-use invitation link. They’ll set up their name and password; their email address will be their username.</p>
    <label><FieldLabel required>Email address</FieldLabel><input name="email" type="email" autoComplete="email" required maxLength={254}/></label>
    <label><FieldLabel required>Role</FieldLabel><Dropdown ariaLabel="Role" value={role} onChange={setRole} options={[{value:'admin',label:'Admin'},{value:'owner',label:'Owner'}]}/></label>
    <FormError message={formError}/>
