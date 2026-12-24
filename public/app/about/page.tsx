@@ -1,6 +1,9 @@
 import {Suspense} from 'react';
 import {Skeleton} from '../Skeleton';
 import ArticleContent from '../ArticleContent';
+import type {Metadata} from 'next';
+
+export const metadata:Metadata={title:'About',description:'Learn about DanceTheorist and the journal behind its stories, ideas and reflections.',alternates:{canonical:'/about'}};
 
 type Publication={about:string;contact_email:string;media:{id:number;preview?:string}[]};
 async function Content(){

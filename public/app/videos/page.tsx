@@ -1,7 +1,9 @@
 import {fetchBackendPublic} from '../../lib/backendFetch';
 import YouTubePlayer from '../YouTubePlayer';
+import type {Metadata} from 'next';
 
 export const dynamic='force-dynamic';
+export const metadata:Metadata={title:'Videos',description:'Watch YouTube videos selected by DanceTheorist and read the owner’s notes.',alternates:{canonical:'/videos'}};
 type AppreciatedVideo={id:number;youtube_id:string;note:string;created_at:string};
 
 async function videos():Promise<AppreciatedVideo[]>{

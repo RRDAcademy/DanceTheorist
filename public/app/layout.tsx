@@ -4,7 +4,7 @@ import type {Viewport} from 'next';
 import PublicNav from './PublicNav';
 
 export const dynamic='force-dynamic';
-export const metadata={metadataBase:new URL(process.env.SITE_URL||'http://localhost:3000'),title:'DanceTheorist',description:'Ideas. Encounters. Reflections.'};
+export const metadata={metadataBase:new URL(process.env.SITE_URL||'http://localhost:3000'),title:{default:'DanceTheorist',template:'%s | DanceTheorist'},description:'A journal exploring dance, education, ideas, research, leadership and human experience.'};
 export const viewport:Viewport={themeColor:'#f8f5f0'};
 
 export default function Layout({children}:{children:React.ReactNode}){

@@ -13,13 +13,12 @@ export default async function sitemap():Promise<MetadataRoute.Sitemap>{
  const value=await response.json();
  const stories:PublishedStory[]=Array.isArray(value)?value:[];
  const categories=Array.from(new Set(stories.map(story=>story.category_slug).filter((slug):slug is string=>!!slug)));
- const generatedAt=new Date();
  return [
-  {url:base,lastModified:generatedAt,changeFrequency:'daily',priority:1},
-  {url:`${base}/about`,lastModified:generatedAt,changeFrequency:'monthly',priority:0.6},
-  {url:`${base}/contact`,lastModified:generatedAt,changeFrequency:'monthly',priority:0.4},
-  {url:`${base}/videos`,lastModified:generatedAt,changeFrequency:'weekly',priority:0.6},
-  ...categories.map(slug=>({url:`${base}/categories/${encodeURIComponent(slug)}`,lastModified:generatedAt,changeFrequency:'weekly' as const,priority:0.7})),
-  ...stories.map(story=>({url:`${base}/stories/${story.id}/${encodeURIComponent(story.slug)}`,...(story.updated_at?{lastModified:new Date(story.updated_at)}:{}),changeFrequency:'monthly' as const,priority:0.8})),
+  {url:`${base}/`},
+  {url:`${base}/about`},
+  {url:`${base}/contact`},
+  {url:`${base}/videos`},
+  ...categories.map(slug=>({url:`${base}/categories/${encodeURIComponent(slug)}`})),
+  ...stories.map(story=>({url:`${base}/stories/${story.id}/${encodeURIComponent(story.slug)}`,...(story.updated_at?{lastModified:new Date(story.updated_at)}:{})})),
  ];
 }
