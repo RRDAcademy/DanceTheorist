@@ -3,9 +3,9 @@ import {useEffect,useId,useLayoutEffect,useRef,useState,type CSSProperties,type 
 import {createPortal} from 'react-dom';
 
 export type DropdownOption={value:string;label:string;disabled?:boolean};
-type DropdownProps={options:DropdownOption[];value?:string;defaultValue?:string;onChange?:(value:string)=>void;ariaLabel:string;name?:string;disabled?:boolean;placeholder?:string;style?:CSSProperties;portalMenu?:boolean};
+type DropdownProps={options:DropdownOption[];value?:string;defaultValue?:string;onChange?:(value:string)=>void;ariaLabel:string;name?:string;disabled?:boolean;placeholder?:string;style?:CSSProperties;portalMenu?:boolean;preserveFocus?:boolean};
 
-export default function Dropdown({options,value,defaultValue,onChange,ariaLabel,name,disabled=false,placeholder='Choose an option',style,portalMenu=false}:DropdownProps) {
+export default function Dropdown({options,value,defaultValue,onChange,ariaLabel,name,disabled=false,placeholder='Choose an option',style,portalMenu=false,preserveFocus=false}:DropdownProps) {
   const id=useId();
   const root=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
@@ -86,7 +86,7 @@ export default function Dropdown({options,value,defaultValue,onChange,ariaLabel,
 
   return <div className="custom-dropdown" ref={root} style={style}>
     {name&&<input className="custom-dropdown-value" type="hidden" name={name} value={selectedValue}/>}
-    <button ref={trigger} type="button" className="custom-dropdown-trigger" role="combobox" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} aria-controls={id+'-list'} aria-activedescendant={open&&active>=0?id+'-option-'+active:undefined} disabled={disabled} onClick={()=>{setActive(selected>=0?selected:firstEnabled(0,1));setOpen(value=>!value)}} onKeyDown={keyDown}>
+    <button ref={trigger} type="button" className="custom-dropdown-trigger" role="combobox" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} aria-controls={id+'-list'} aria-activedescendant={open&&active>=0?id+'-option-'+active:undefined} disabled={disabled} onMouseDown={event=>{if(preserveFocus)event.preventDefault()}} onClick={()=>{setActive(selected>=0?selected:firstEnabled(0,1));setOpen(value=>!value)}} onKeyDown={keyDown}>
       <span>{current?.label||placeholder}</span>
       <svg className="custom-dropdown-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m3 5.5 5 5 5-5"/></svg>
     </button>
