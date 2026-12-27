@@ -1,6 +1,7 @@
 import '../../shared/document.css';
 import './globals.css';
 import type {Viewport} from 'next';
+import {Analytics} from '@vercel/analytics/next';
 import PublicNav from './PublicNav';
 
 export const dynamic='force-dynamic';
@@ -8,5 +9,5 @@ export const metadata={metadataBase:new URL(process.env.SITE_URL||'http://localh
 export const viewport:Viewport={themeColor:'#f8f5f0'};
 
 export default function Layout({children}:{children:React.ReactNode}){
- return <html lang="en"><body><PublicNav/>{children}</body></html>;
+ return <html lang="en"><body><PublicNav/>{children}<Analytics/></body></html>;
 }
