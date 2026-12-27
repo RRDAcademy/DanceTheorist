@@ -2,6 +2,7 @@ import Link from 'next/link';
 import StoryPreview from './StoryPreview';
 import AuthorAvatar from './AuthorAvatar';
 import ArticleCover,{type CoverMedia} from './ArticleCover';
+import {rememberJournalPosition} from './journalScroll';
 
 export type StorySummary={
   id:number;
@@ -19,8 +20,9 @@ export type StorySummary={
 
 export default function StoryCard({article}:{article:StorySummary}) {
   const href=`/stories/${article.id}/${article.slug}`;
-  return <section className="card story-card">
-    <Link className="story-card-cover" href={href} aria-label={'Read '+article.title}>
+  const rememberPosition=()=>rememberJournalPosition(article.id);
+  return <section className="card story-card" id={`journal-story-${article.id}`}>
+    <Link className="story-card-cover" href={href} onNavigate={rememberPosition} aria-label={'Read '+article.title}>
       <ArticleCover media={article.media}/>
     </Link>
     <div className="story-card-byline">
@@ -36,9 +38,9 @@ export default function StoryCard({article}:{article:StorySummary}) {
       </small>
     </div>
     <div className="story-card-copy">
-      <h2><Link href={href}>{article.title}</Link></h2>
+      <h2><Link href={href} onNavigate={rememberPosition}>{article.title}</Link></h2>
       <StoryPreview text={article.opening_text||''}/>
     </div>
-    <Link className="story-card-read" href={href}>Read story</Link>
+    <Link className="story-card-read" href={href} onNavigate={rememberPosition}>Read story</Link>
   </section>;
 }

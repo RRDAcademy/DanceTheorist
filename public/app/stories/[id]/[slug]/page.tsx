@@ -30,9 +30,9 @@ export async function generateMetadata({params}:{params:Params}):Promise<Metadat
   const cover=article.media?.find(media=>media.is_cover&&media.content_type.startsWith('image/'))||article.media?.find(media=>media.content_type.startsWith('image/'));
   const base=process.env.SITE_URL||'http://localhost:3000';
   const storyUrl=new URL(`/stories/${article.id}/${article.slug}`,base);
-  const image=cover?new URL(cover.url,base).toString():undefined;
+  const image=cover?new URL(`/api/media/${cover.id}/share/`,base).toString():undefined;
   const description=storyDescription(article.body,article.title);
-  return {title:article.title,description,alternates:{canonical:storyUrl},openGraph:{type:'article',url:storyUrl,title:article.title,description,siteName:'DanceTheorist',...(image?{images:[{url:image,alt:cover?.alt||article.title}]}:{})},twitter:{card:image?'summary_large_image':'summary',title:article.title,description,...(image?{images:[image]}:{})}};
+  return {title:article.title,description,alternates:{canonical:storyUrl},openGraph:{type:'article',url:storyUrl,title:article.title,description,siteName:'DanceTheorist',...(image?{images:[{url:image,width:1200,height:630,type:'image/jpeg',alt:cover?.alt||article.title}]}:{})},twitter:{card:image?'summary_large_image':'summary',title:article.title,description,...(image?{images:[image]}:{})}};
 }
 
 export default async function Page({params}:{params:Params}) {
@@ -59,7 +59,7 @@ export default async function Page({params}:{params:Params}) {
     ...(article.published_at?{datePublished:article.published_at}:{}),
     ...(article.updated_at?{dateModified:article.updated_at}:article.published_at?{dateModified:article.published_at}:{}),
     ...(article.category_name?{articleSection:article.category_name}:{}),
-    ...(cover?{image:[new URL(cover.url,base).toString()]}:{}),
+    ...(cover?{image:[new URL(`/api/media/${cover.id}/share/`,base).toString()]}:{}),
   };
   const jsonLd=JSON.stringify(articleData).replace(/</g,'\\u003c');
 

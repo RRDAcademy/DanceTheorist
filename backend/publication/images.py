@@ -33,6 +33,27 @@ def make_placeholder(data):
   preview.save(output,format='WEBP',quality=18,method=6)
  return 'data:image/webp;base64,'+base64.b64encode(output.getvalue()).decode('ascii')
 
+def make_share_image(data,max_bytes=580_000):
+ """Build a WhatsApp-friendly, full-frame JPEG without changing the source."""
+ with Image.open(io.BytesIO(data),formats=['JPEG','PNG','WEBP']) as source:
+  image=ImageOps.exif_transpose(source).convert('RGBA')
+  image.thumbnail((1200,630),Image.Resampling.LANCZOS)
+  canvas=Image.new('RGBA',(1200,630),(248,245,240,255))
+  canvas.alpha_composite(image,((1200-image.width)//2,(630-image.height)//2))
+  flattened=canvas.convert('RGB')
+  low,high=1,88
+  best=None
+  while low<=high:
+   quality=(low+high)//2
+   output=io.BytesIO()
+   flattened.save(output,format='JPEG',quality=quality,optimize=True,progressive=True)
+   if output.tell()<=max_bytes:
+    best=output.getvalue();low=quality+1
+   else:high=quality-1
+  if best is not None:return best
+  output=io.BytesIO();flattened.save(output,format='JPEG',quality=1,optimize=True,progressive=True)
+  return output.getvalue()
+
 def is_public_media(item):
  if item.article_id:return item.article.status=='published'
  if item.publication_id:

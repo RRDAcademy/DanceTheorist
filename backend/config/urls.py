@@ -25,6 +25,7 @@ urlpatterns += [
  path('api/public/categories/',public_api.categories),
  path('api/public/videos/',public_api.appreciated_videos),
  path('api/public/settings/',public_api.settings),
+ path('api/public/media/<int:pk>/share/',public_api.media_share_image),
  path('api/public/media/<int:pk>/',public_api.media),
  path('api/public/authors/<int:pk>/photo/',public_api.author_photo),
  path('api/public/stories/<int:article_id>/comments/',interactions.comments),

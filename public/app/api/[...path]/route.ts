@@ -1,7 +1,7 @@
 import {NextRequest} from 'next/server';
 
 export const dynamic='force-dynamic';
-const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|stories\/[1-9]\d*\/(?:comments|reaction)|categories|videos|settings|contact|media\/[1-9]\d*|authors\/[1-9]\d*\/photo)$/;
+const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|stories\/[1-9]\d*\/(?:comments|reaction)|categories|videos|settings|contact|media\/[1-9]\d*(?:\/share)?|authors\/[1-9]\d*\/photo)$/;
 
 async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
   const {path}=await params;
@@ -28,9 +28,12 @@ async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}
       requestHeaders.set('Content-Type','application/json');body=raw;
     }
     const upstream=await fetch(url,{method:request.method,headers:requestHeaders,body,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+    const contentType=upstream.headers.get('content-type')||'application/json';
+    const isPublicImage=upstream.ok&&contentType.toLowerCase().startsWith('image/')&&
+      (route.startsWith('media/')||route.startsWith('authors/'));
     const headers=new Headers({
-      'Content-Type':upstream.headers.get('content-type')||'application/json',
-      'Cache-Control':'no-store',
+      'Content-Type':contentType,
+      'Cache-Control':isPublicImage?'public, max-age=3600, s-maxage=3600':'no-store',
       'X-Content-Type-Options':'nosniff',
       'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; sandbox",
     });

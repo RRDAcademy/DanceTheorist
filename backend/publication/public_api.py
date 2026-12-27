@@ -30,8 +30,14 @@ def public_read(view):
  @wraps(view)
  def response(request,*args,**kwargs):
   result=view(request,*args,**kwargs)
-  # Django owns freshness. Browsers, frontends and CDNs must not retain copies.
-  result['Cache-Control']='no-store'
+  # Public image URLs are versioned by media ID or author photo key. Let
+  # browsers and the frontend CDN reuse successful image responses briefly;
+  # keep JSON and error responses out of client/CDN caches.
+  content_type=result.get('Content-Type','')
+  if result.status_code==200 and content_type.startswith('image/'):
+   result['Cache-Control']='public, max-age=3600, s-maxage=3600'
+  else:
+   result['Cache-Control']='no-store'
   result['X-Content-Type-Options']='nosniff'
   return result
  return api_view(['GET','HEAD'])(authentication_classes([])(permission_classes([permissions.AllowAny])(throttle_classes([PublicThrottle])(response))))
@@ -113,6 +119,19 @@ def media(request,pk):
  try:value=cached_public(f'media:{pk}',load,tags=(f'media:{pk}',))
  except OSError:return Response({'detail':'Media temporarily unavailable.'},status=503)
  response=HttpResponse(value['data'],content_type=value['type'])
+ response['Content-Disposition']='inline'
+ response['Content-Security-Policy']="default-src 'none'; sandbox"
+ return response
+
+@public_read
+def media_share_image(request,pk):
+ def load():
+  item=get_object_or_404(Media.objects.select_related('article'),pk=pk,article__status='published',content_type__startswith='image/')
+  from .images import make_share_image
+  return make_share_image(storage(item.provider).get(item.key))
+ try:value=cached_public(f'media-share:{pk}',load,tags=(f'media:{pk}',))
+ except OSError:return Response({'detail':'Share image temporarily unavailable.'},status=503)
+ response=HttpResponse(value,content_type='image/jpeg')
  response['Content-Disposition']='inline'
  response['Content-Security-Policy']="default-src 'none'; sandbox"
  return response

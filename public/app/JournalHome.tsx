@@ -3,7 +3,8 @@
 import StoryCard,{type StorySummary} from './StoryCard';
 import Dropdown from './Dropdown';
 import {CardSkeletons} from './Skeleton';
-import {useEffect,useState} from 'react';
+import {useEffect,useLayoutEffect,useState} from 'react';
+import {readJournalPosition,restoreJournalPosition} from './journalScroll';
 
 export type Article=StorySummary&{category_name:string;category:number;published_at:string};
 const articleCacheTtl=60_000;
@@ -20,6 +21,24 @@ export default function Home({initialStories=null}:{initialStories?:Article[]|nu
  const [error,setError]=useState('');
  const [loading,setLoading]=useState(initial===null);
  const [searching,setSearching]=useState(false);
+
+ useLayoutEffect(()=>{
+  const routeTag=new URLSearchParams(window.location.search).get('tag')||'';
+  if(loading||tag!==routeTag)return;
+  const position=readJournalPosition();
+  if(!position)return;
+  let retryTimer=0;
+  let secondFrame=0;
+  const firstFrame=window.requestAnimationFrame(()=>{
+   secondFrame=window.requestAnimationFrame(()=>restoreJournalPosition(position));
+   retryTimer=window.setTimeout(()=>restoreJournalPosition(position),120);
+  });
+  return()=>{
+   window.cancelAnimationFrame(firstFrame);
+   if(secondFrame)window.cancelAnimationFrame(secondFrame);
+   if(retryTimer)window.clearTimeout(retryTimer);
+  };
+ },[loading,tag]);
 
  useEffect(()=>{
   const selectedTag=new URLSearchParams(window.location.search).get('tag')||'';
