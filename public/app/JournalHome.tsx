@@ -5,25 +5,27 @@ import Dropdown from './Dropdown';
 import {CardSkeletons} from './Skeleton';
 import {useEffect,useState} from 'react';
 
-type Article=StorySummary&{category_name:string;category:number;published_at:string};
+export type Article=StorySummary&{category_name:string;category:number;published_at:string};
 const articleCacheTtl=60_000;
 let articleListCache:{stories:Article[];savedAt:number}|null=null;
 
-export default function Home(){
+export default function Home({initialStories=null}:{initialStories?:Article[]|null}){
  const cached=articleListCache&&Date.now()-articleListCache.savedAt<articleCacheTtl?articleListCache.stories:null;
+ const initial=initialStories??cached;
  const [tag,setTag]=useState('');
- const [baseStories,setBaseStories]=useState<Article[]>(()=>cached||[]);
- const [stories,setStories]=useState<Article[]>(()=>cached||[]);
+ const [baseStories,setBaseStories]=useState<Article[]>(()=>initial||[]);
+ const [stories,setStories]=useState<Article[]>(()=>initial||[]);
  const [q,setQ]=useState('');
  const [category,setCategory]=useState('');
  const [error,setError]=useState('');
- const [loading,setLoading]=useState(!cached);
+ const [loading,setLoading]=useState(initial===null);
  const [searching,setSearching]=useState(false);
 
  useEffect(()=>{
   const selectedTag=new URLSearchParams(window.location.search).get('tag')||'';
   setTag(selectedTag);
   if(selectedTag){setLoading(true);setBaseStories([]);setStories([])}
+  else if(initialStories!==null){articleListCache={stories:initialStories,savedAt:Date.now()};setBaseStories(initialStories);setStories(initialStories);setLoading(false);return}
   if(!selectedTag&&articleListCache&&Date.now()-articleListCache.savedAt<articleCacheTtl)return;
   const controller=new AbortController();
   fetch('/api/stories/?published=1'+(selectedTag?'&tag='+encodeURIComponent(selectedTag):''),{cache:'no-store',signal:controller.signal})

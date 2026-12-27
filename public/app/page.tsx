@@ -1,5 +1,7 @@
 import type {Metadata} from 'next';
-import JournalHome from './JournalHome';
+import {connection} from 'next/server';
+import JournalHome,{type Article} from './JournalHome';
+import {fetchBackendPublic} from '../lib/backendFetch';
 
 export const metadata:Metadata={
  title:'Dance, Education and Ideas',
@@ -14,7 +16,13 @@ const siteNameData={
  url:new URL('/',process.env.SITE_URL||'http://localhost:3000').toString(),
 };
 
-export default function Page(){
+export default async function Page(){
+ await connection();
+ let initialStories:Article[]|null=null;
+ try{
+  const response=await fetchBackendPublic('/api/public/stories/?published=1',{next:{revalidate:3600,tags:['public:stories:list']}},false);
+  if(response.ok){const value=await response.json();if(Array.isArray(value))initialStories=value}
+ }catch{}
  const jsonLd=JSON.stringify(siteNameData).replace(/</g,'\\u003c');
- return <><script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/><JournalHome/></>;
+ return <><script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/><JournalHome initialStories={initialStories}/></>;
 }

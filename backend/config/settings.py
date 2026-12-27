@@ -53,7 +53,8 @@ CACHES={'default':{'BACKEND':'django.core.cache.backends.db.DatabaseCache','LOCA
 
 # Runtime Cache is provided by Vercel; no separate cache service is required.
 # Sessions and rate limits stay database-backed; only public content uses Runtime Cache.
-PUBLIC_CACHE_SECONDS=60
+PUBLIC_CACHE_SECONDS=3600
+PUBLIC_SITE_URL=os.getenv('PUBLIC_SITE_URL','https://dancetheorist.co.za').rstrip('/')
 PUBLIC_CACHE_MODE='vercel' if os.getenv('VERCEL') and not DEBUG else ('local' if DEBUG else 'off')
 PUBLIC_CACHE_NAMESPACE='dancetheorist:'+os.getenv('VERCEL_PROJECT_ID','backend')+':public:v6'
 CACHES['public']={'BACKEND':'django.core.cache.backends.locmem.LocMemCache' if DEBUG else 'django.core.cache.backends.dummy.DummyCache','LOCATION':'published-content'}

@@ -69,27 +69,27 @@ def stories(request):
     Q(full_author_name__icontains=search)|Q(searchable_tags__icontains=search)
    )
   return ArticleSummarySerializer(queryset,many=True).data
- return Response(cached_public('stories:'+category+':tag:'+tag+':q:'+search,load))
+ return Response(cached_public('stories:'+category+':tag:'+tag+':q:'+search,load,tags=('stories:list',)))
 
 @public_read
 def article(request,pk):
- return Response(cached_public(f'article:{pk}',lambda:ArticleSerializer(get_object_or_404(published(),pk=pk)).data))
+ return Response(cached_public(f'article:{pk}',lambda:ArticleSerializer(get_object_or_404(published(),pk=pk)).data,tags=(f'story:{pk}',)))
 
 @public_read
 def story(request,slug):
  if len(slug)>250:raise Http404
- return Response(cached_public('slug:'+slug,lambda:ArticleSerializer(get_object_or_404(published(),slug=slug)).data))
+ return Response(cached_public('slug:'+slug,lambda:ArticleSerializer(get_object_or_404(published(),slug=slug)).data,tags=('story-slugs',)))
 
 @public_read
 def categories(request):
- return Response(cached_public('categories',lambda:CategorySerializer(Category.objects.all(),many=True).data))
+ return Response(cached_public('categories',lambda:CategorySerializer(Category.objects.all(),many=True).data,tags=('categories:list',)))
 
 class AppreciatedVideoPublicSerializer(serializers.ModelSerializer):
  class Meta:model=AppreciatedVideo;fields=['id','youtube_id','note','created_at']
 
 @public_read
 def appreciated_videos(request):
- return Response(cached_public('appreciated-videos',lambda:AppreciatedVideoPublicSerializer(AppreciatedVideo.objects.filter(status='published'),many=True).data))
+ return Response(cached_public('appreciated-videos',lambda:AppreciatedVideoPublicSerializer(AppreciatedVideo.objects.filter(status='published'),many=True).data,tags=('appreciated-videos',)))
 
 @public_read
 def settings(request):
@@ -101,7 +101,7 @@ def settings(request):
   ids={int(pk) for pk in re.findall(r'data-media-id=["\']([0-9]+)["\']',data['about'])}
   data['media']=MediaSerializer(value.media.filter(pk__in=ids,content_type__startswith='image/'),many=True).data
   return data
- return Response(cached_public('settings',load))
+ return Response(cached_public('settings',load,tags=('publication',)))
 
 @public_read
 def media(request,pk):
@@ -110,7 +110,7 @@ def media(request,pk):
   from .images import is_public_media
   if not is_public_media(item):raise Http404
   return {'data':storage(item.provider).get(item.key),'type':item.content_type,'key':item.key}
- try:value=cached_public(f'media:{pk}',load)
+ try:value=cached_public(f'media:{pk}',load,tags=(f'media:{pk}',))
  except OSError:return Response({'detail':'Media temporarily unavailable.'},status=503)
  response=HttpResponse(value['data'],content_type=value['type'])
  response['Content-Disposition']='inline'
@@ -123,6 +123,6 @@ def author_photo(request,pk):
   user=User.objects.filter(pk=pk,is_active=True,article__status='published').first()
   if not user or not user.photo_key:raise Http404
   return storage(user.photo_provider).get(user.photo_key)
- try:value=cached_public(f'author-photo:{pk}',load)
+ try:value=cached_public(f'author-photo:{pk}',load,tags=(f'author:{pk}',))
  except OSError:return Response({'detail':'Photo temporarily unavailable.'},status=503)
  return HttpResponse(value,content_type='image/jpeg')

@@ -15,14 +15,17 @@ class VercelPublicCache:
   # Do not silently substitute process-local memory in a serverless worker.
   self.client=RuntimeCache(namespace=self.namespace,strict=True)
 
- def generation(self):
-  value=self.client.get('generation')
+ def runtime_tag(self,tag):return self.tag if tag=='all' else self.namespace+':tag:'+tag
+ def generation_key(self,tag):return 'generation' if tag=='all' else 'generation:'+tag
+ def generation(self,tag='all'):
+  key=self.generation_key(tag);runtime_tag=self.runtime_tag(tag)
+  value=self.client.get(key)
   if value is None:
    value=uuid.uuid4().hex
-   self.client.set('generation',value,{
-    'ttl':max(300,settings.PUBLIC_CACHE_SECONDS*2),'tags':[self.tag],
+   self.client.set(key,value,{
+    'ttl':max(300,settings.PUBLIC_CACHE_SECONDS*2),'tags':[runtime_tag],
    })
-  return value
+  return self.client.get(key) or value
 
  def get(self,key):
   envelope=self.client.get(key)
@@ -35,7 +38,7 @@ class VercelPublicCache:
   if envelope['kind']=='json':return value
   return None
 
- def set(self,key,value):
+ def set(self,key,value,tags):
   kind='json'
   if isinstance(value,bytes):
    kind='bytes';value=base64.b64encode(value).decode('ascii')
@@ -43,9 +46,9 @@ class VercelPublicCache:
    kind='media';value={**value,'data':base64.b64encode(value['data']).decode('ascii')}
   envelope={'format':1,'kind':kind,'value':value}
   if len(json.dumps(envelope).encode('utf-8'))>MAX_ITEM_BYTES:return
-  self.client.set(key,envelope,{'ttl':settings.PUBLIC_CACHE_SECONDS,'tags':[self.tag]})
+  runtime_tags=[self.runtime_tag(tag) for tag in tags]
+  self.client.set(key,envelope,{'ttl':settings.PUBLIC_CACHE_SECONDS,'tags':runtime_tags})
 
- def invalidate(self):
-  # Purge both the generation marker and content globally. A miss that began
-  # before a purge can only write an obsolete generation, never resurrect it.
-  self.client.expire_tag(self.tag)
+ def invalidate(self,tags):
+  # Expired generation markers make any in-flight old cache fill unreachable.
+  for tag in tags:self.client.expire_tag(self.runtime_tag(tag))

@@ -176,15 +176,15 @@ class AppreciatedVideoViewSet(viewsets.ModelViewSet):
  def perform_create(self,serializer):
   serializer.save()
   from .public_cache import invalidate_public
-  invalidate_public()
+  invalidate_public(('appreciated-videos',))
  def perform_update(self,serializer):
   serializer.save()
   from .public_cache import invalidate_public
-  invalidate_public()
+  invalidate_public(('appreciated-videos',))
  def perform_destroy(self,instance):
   instance.delete()
   from .public_cache import invalidate_public
-  invalidate_public()
+  invalidate_public(('appreciated-videos',))
 
 class OwnerOnly(permissions.BasePermission):
  def has_permission(self,request,view):return request.user.is_authenticated and request.user.is_active and request.user.role=='owner'

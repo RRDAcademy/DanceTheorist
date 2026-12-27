@@ -4,6 +4,7 @@ import ArticleContent from '../../../ArticleContent';
 import StoryInteractions from '../../../StoryInteractions';
 import {notFound, permanentRedirect} from 'next/navigation';
 import {cache} from 'react';
+import {fetchBackendPublic} from '../../../../lib/backendFetch';
 import type {Metadata} from 'next';
 import type {AuthorInfo} from '../../../ArticleByline';
 
@@ -11,7 +12,7 @@ type Params=Promise<{id:string;slug:string}>;
 type Story=AuthorInfo&{id:number;title:string;slug:string;body:string;references?:string;updated_at?:string;category_name?:string;media?:{id:number;url:string;preview?:string;alt:string;content_type:string;is_cover:boolean}[]};
 const publishedStory=cache(async(id:string):Promise<Story>=>{
   if(!/^[1-9]\d*$/.test(id))notFound();
-  const response=await fetch(`${process.env.BACKEND_URL||'http://127.0.0.1:8002'}/api/public/stories/${encodeURIComponent(id)}/?published=1`,{cache:'no-store'});
+  const response=await fetchBackendPublic(`/api/public/stories/${encodeURIComponent(id)}/?published=1`,{next:{revalidate:3600,tags:['public:story:'+id]}},false);
   if(response.status===404)notFound();
   if(!response.ok)throw Error('Unable to load story');
   return response.json();

@@ -90,7 +90,7 @@ class VercelCacheTests(SimpleTestCase):
 
  def test_expiration_reloads_content(self):
   cached_public('article:1',lambda:'Old')
-  FakeRuntimeCache.now=61
+  FakeRuntimeCache.now=3601
   self.assertEqual(cached_public('article:1',lambda:'New'),'New')
 
  def test_unavailable_or_exhausted_cache_reads_current_data(self):
