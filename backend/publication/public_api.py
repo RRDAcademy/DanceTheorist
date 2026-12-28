@@ -100,11 +100,13 @@ def review_story(request,token):
   return Response({'published':True,'path':f'/stories/{article.pk}/{article.slug}'})
  if article.status!='draft' or link.expires_at<=timezone.now():raise Http404
  data=ArticleSerializer(article).data
- review_media_prefix=f'/api/public/reviews/{token}/media/'
+ # Public Next proxy routes are rooted at /api/reviews; the proxy adds the
+ # backend's /api/public prefix when it forwards the request to Django.
+ review_media_prefix=f'/api/reviews/{token}/media/'
  media_ids={item['id'] for item in data['media']}
  data['body']=re.sub(r'(/api/(?:public/)?media/)([0-9]+)(/)',lambda match:review_media_prefix+match.group(2)+'/' if int(match.group(2)) in media_ids else match.group(0),data['body'])
  for item in data['media']:item['url']=review_media_prefix+str(item['id'])+'/'
- if article.author.photo_key:data['author_photo_url']=f'/api/public/reviews/{token}/author-photo/'
+ if article.author.photo_key:data['author_photo_url']=f'/api/reviews/{token}/author-photo/'
  return Response(data)
 
 def active_draft_review(token):
