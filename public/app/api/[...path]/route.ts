@@ -1,7 +1,7 @@
 import {NextRequest} from 'next/server';
 
 export const dynamic='force-dynamic';
-const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|stories\/[1-9]\d*\/(?:comments|reaction)|categories|videos|settings|contact|media\/[1-9]\d*(?:\/share)?|authors\/[1-9]\d*\/photo)$/;
+const publicPath=/^(?:stories(?:\/[A-Za-z0-9_-]+)?|stories\/[1-9]\d*\/(?:comments|reaction)|reviews\/[A-Za-z0-9_-]{40,60}(?:\/(?:media\/[1-9]\d*|author-photo))?|categories|videos|settings|contact|media\/[1-9]\d*(?:\/share)?|authors\/[1-9]\d*\/photo)$/;
 
 async function read(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
   const {path}=await params;

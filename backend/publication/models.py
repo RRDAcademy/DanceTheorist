@@ -47,6 +47,12 @@ class Article(models.Model):
  created_at=models.DateTimeField(auto_now_add=True)
  class Meta: ordering=['-created_at']
 
+class DraftReviewLink(models.Model):
+ article=models.OneToOneField(Article,on_delete=models.CASCADE,related_name='review_link')
+ token_hash=models.CharField(max_length=64,unique=True)
+ created_at=models.DateTimeField(auto_now_add=True)
+ expires_at=models.DateTimeField()
+
 class AppreciatedVideo(models.Model):
  youtube_id=models.CharField(max_length=11)
  note=models.CharField(max_length=600)

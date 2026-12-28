@@ -18,10 +18,14 @@ urlpatterns += [path('api/profile/',profiles.profile),path('api/profile/photo/',
 from publication import public_api
 from publication import interactions
 from publication import auth_flows
+from publication import review_links
 urlpatterns += [
  path('api/public/stories/',public_api.stories),
  path('api/public/stories/<int:pk>/',public_api.article),
  path('api/public/stories/<slug:slug>/',public_api.story),
+ path('api/public/reviews/<str:token>/',public_api.review_story),
+ path('api/public/reviews/<str:token>/media/<int:pk>/',public_api.review_media),
+ path('api/public/reviews/<str:token>/author-photo/',public_api.review_author_photo),
  path('api/public/categories/',public_api.categories),
  path('api/public/videos/',public_api.appreciated_videos),
  path('api/public/settings/',public_api.settings),
@@ -33,6 +37,7 @@ urlpatterns += [
  path('api/comments/',interactions.admin_comments),
  path('api/comments/<int:comment_id>/',interactions.delete_comment),
  path('api/stories/<int:article_id>/reactions/',interactions.admin_reactions),
+ path('api/stories/<int:article_id>/review-link/',review_links.draft_review_link),
  path('api/invitations/',auth_flows.invitations),
  path('api/invitations/<int:invitation_id>/resend/',auth_flows.resend_invitation),
  path('api/invitations/<int:invitation_id>/',auth_flows.revoke_invitation),

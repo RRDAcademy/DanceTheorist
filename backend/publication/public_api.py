@@ -1,5 +1,7 @@
 """Read-only public endpoints. Cookies and admin sessions cannot broaden access."""
 from functools import wraps
+import hashlib
+import re
 from django.http import Http404,HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions,serializers
@@ -8,9 +10,10 @@ from rest_framework.exceptions import ValidationError,APIException
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from django.core.cache import caches
+from django.utils import timezone
 from django.db.models import Q,TextField,Value
 from django.db.models.functions import Cast,Concat
-from .models import Article,Category,Media,PublicationSettings,User,AppreciatedVideo
+from .models import Article,Category,Media,PublicationSettings,User,AppreciatedVideo,DraftReviewLink
 from .api import ArticleSerializer,CategorySerializer,MediaSerializer,SettingsSerializer
 from .public_cache import cached_public,logger
 from .storage import storage
@@ -85,6 +88,63 @@ def article(request,pk):
 def story(request,slug):
  if len(slug)>250:raise Http404
  return Response(cached_public('slug:'+slug,lambda:ArticleSerializer(get_object_or_404(published(),slug=slug)).data,tags=('story-slugs',)))
+
+@public_read
+def review_story(request,token):
+ if not re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):raise Http404
+ token_hash=hashlib.sha256(token.encode()).hexdigest()
+ link=DraftReviewLink.objects.select_related('article__author','article__category').prefetch_related('article__media').filter(token_hash=token_hash).first()
+ if not link:raise Http404
+ article=link.article
+ if article.status=='published':
+  return Response({'published':True,'path':f'/stories/{article.pk}/{article.slug}'})
+ if article.status!='draft' or link.expires_at<=timezone.now():raise Http404
+ data=ArticleSerializer(article).data
+ review_media_prefix=f'/api/public/reviews/{token}/media/'
+ media_ids={item['id'] for item in data['media']}
+ data['body']=re.sub(r'(/api/(?:public/)?media/)([0-9]+)(/)',lambda match:review_media_prefix+match.group(2)+'/' if int(match.group(2)) in media_ids else match.group(0),data['body'])
+ for item in data['media']:item['url']=review_media_prefix+str(item['id'])+'/'
+ if article.author.photo_key:data['author_photo_url']=f'/api/public/reviews/{token}/author-photo/'
+ return Response(data)
+
+def active_draft_review(token):
+ if not re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):raise Http404
+ link=DraftReviewLink.objects.select_related('article','article__author').filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+ if not link or link.article.status!='draft' or link.expires_at<=timezone.now():raise Http404
+ return link
+
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([PublicThrottle])
+def review_media(request,token,pk):
+ link=active_draft_review(token)
+ item=get_object_or_404(Media,pk=pk,article=link.article,content_type__startswith='image/')
+ try:data=storage(item.provider).get(item.key)
+ except OSError:return Response({'detail':'Review image temporarily unavailable.'},status=503)
+ response=HttpResponse(data,content_type=item.content_type)
+ response['Cache-Control']='no-store'
+ response['Content-Disposition']='inline'
+ response['Content-Security-Policy']="default-src 'none'; sandbox"
+ response['X-Content-Type-Options']='nosniff'
+ return response
+
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([PublicThrottle])
+def review_author_photo(request,token):
+ link=active_draft_review(token)
+ author=link.article.author
+ if not author.photo_key:raise Http404
+ try:data=storage(author.photo_provider).get(author.photo_key)
+ except OSError:return Response({'detail':'Review author photo temporarily unavailable.'},status=503)
+ response=HttpResponse(data,content_type='image/jpeg')
+ response['Cache-Control']='no-store'
+ response['Content-Disposition']='inline'
+ response['Content-Security-Policy']="default-src 'none'; sandbox"
+ response['X-Content-Type-Options']='nosniff'
+ return response
 
 @public_read
 def categories(request):
