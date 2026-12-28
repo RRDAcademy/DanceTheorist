@@ -11,6 +11,7 @@
     "build": "npm run build --workspaces",
     "test:editor": "playwright test tests/smart-editor.spec.cjs --workers=1",
     "test:renderers": "node --test tests/*.test.cjs",
-    "test:admin-auth": "playwright test tests/admin-auth.spec.cjs --workers=1"
+    "test:admin-auth": "playwright test tests/admin-auth.spec.cjs --workers=1",
+    "test:public-preview": "playwright test tests/public-preview.spec.cjs --workers=1"
   }
 }

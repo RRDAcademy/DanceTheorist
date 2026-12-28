@@ -14,7 +14,7 @@ export function proxy(request:NextRequest) {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    "frame-ancestors https://cuthtech.online",
     ...(!dev?['upgrade-insecure-requests']:[]),
   ].join('; ');
   const headers=new Headers(request.headers);
