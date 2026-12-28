@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.db.models import Q,TextField,Value
 from django.db.models.functions import Cast,Concat
 from .models import Article,Category,Media,PublicationSettings,User,AppreciatedVideo,DraftReviewLink
+from .review_tokens import link_identity_from_token
 from .api import ArticleSerializer,CategorySerializer,MediaSerializer,SettingsSerializer
 from .public_cache import cached_public,logger
 from .storage import storage
@@ -91,9 +92,15 @@ def story(request,slug):
 
 @public_read
 def review_story(request,token):
- if not re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):raise Http404
- token_hash=hashlib.sha256(token.encode()).hexdigest()
- link=DraftReviewLink.objects.select_related('article__author','article__category').prefetch_related('article__media').filter(token_hash=token_hash).first()
+ identity=link_identity_from_token(token)
+ link=None
+ if identity:
+  link_id,expires_epoch=identity
+  link=DraftReviewLink.objects.select_related('article__author','article__category').prefetch_related('article__media').filter(pk=link_id).first()
+  if link and int(link.expires_at.timestamp())!=expires_epoch:link=None
+ if link is None and re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):
+  token_hash=hashlib.sha256(token.encode()).hexdigest()
+  link=DraftReviewLink.objects.select_related('article__author','article__category').prefetch_related('article__media').filter(token_hash=token_hash).first()
  if not link:raise Http404
  article=link.article
  if article.status=='published':
@@ -110,8 +117,14 @@ def review_story(request,token):
  return Response(data)
 
 def active_draft_review(token):
- if not re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):raise Http404
- link=DraftReviewLink.objects.select_related('article','article__author').filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+ identity=link_identity_from_token(token)
+ link=None
+ if identity:
+  link_id,expires_epoch=identity
+  link=DraftReviewLink.objects.select_related('article','article__author').filter(pk=link_id).first()
+  if link and int(link.expires_at.timestamp())!=expires_epoch:link=None
+ if link is None and re.fullmatch(r'[A-Za-z0-9_-]{40,60}',token):
+  link=DraftReviewLink.objects.select_related('article','article__author').filter(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
  if not link or link.article.status!='draft' or link.expires_at<=timezone.now():raise Http404
  return link
 

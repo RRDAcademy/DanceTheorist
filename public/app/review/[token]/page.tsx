@@ -11,7 +11,7 @@ type Params=Promise<{token:string}>;
 type Story=AuthorInfo&{id:number;title:string;slug:string;body:string;references?:string;status:'draft'|'published'|'archived';media?:{id:number;url:string;preview?:string;alt:string;content_type:string;is_cover:boolean}[]};
 type PublishedRedirect={published:true;path:string};
 const review=cache(async(token:string):Promise<Story|PublishedRedirect>=>{
- if(!/^[A-Za-z0-9_-]{40,60}$/.test(token))notFound();
+ if(!/^[A-Za-z0-9_-]{40,180}$/.test(token))notFound();
  const response=await fetchBackendPublic(`/api/public/reviews/${encodeURIComponent(token)}/`,{cache:'no-store'});
  if(response.status===404)notFound();
  if(!response.ok)throw Error('Unable to load this story review.');
