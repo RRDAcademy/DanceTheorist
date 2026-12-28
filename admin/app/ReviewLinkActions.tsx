@@ -6,7 +6,7 @@ import ConfirmationDialog from './ConfirmationDialog';
 type LinkStatus={active:boolean;expires_at:string|null};
 type CreatedLink={url:string;expires_at:string};
 
-export default function ReviewLinkActions({storyId}:{storyId:number}){
+export default function ReviewLinkActions({storyId,disabled=false}:{storyId:number;disabled?:boolean}){
  const [status,setStatus]=useState<LinkStatus|null>(null);
  const [busy,setBusy]=useState(false);
  const [confirmRevoke,setConfirmRevoke]=useState(false);
@@ -32,8 +32,9 @@ export default function ReviewLinkActions({storyId}:{storyId:number}){
  const expiry=status?.expires_at?new Intl.DateTimeFormat('en-ZA',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Africa/Johannesburg'}).format(new Date(status.expires_at))+' SAST':null;
  return <div className="review-link-actions">
   <ConfirmationDialog open={confirmRevoke} title="Revoke review link?" message="Anyone with this link will immediately lose access to the draft." confirmLabel="Revoke link" busy={busy} onCancel={()=>setConfirmRevoke(false)} onConfirm={()=>{void revoke()}}/>
-  <Button type="button" size="small" variant="secondary" disabled={busy} loading={busy} loadingText="Working…" onClick={()=>{void create()}}>{status?.active?'Create new review link':'Create review link'}</Button>
+  <Button type="button" size="small" variant="secondary" disabled={busy||disabled} loading={busy} loadingText="Working…" onClick={()=>{void create()}}>{status?.active?'Create new review link':'Create review link'}</Button>
   {status?.active&&<Button type="button" size="small" variant="quiet" disabled={busy} onClick={()=>setConfirmRevoke(true)}>Revoke link</Button>}
+  {disabled&&<span className="review-link-expiry">Save the draft before creating or replacing its review link.</span>}
   {expiry&&<span className="review-link-expiry">Active until {expiry}</span>}
   {message&&<p className="review-link-message" role="status">{message}</p>}
   {uncopiedUrl&&<input className="review-link-copy-field" aria-label="Review link to copy" readOnly value={uncopiedUrl} onFocus={event=>event.currentTarget.select()}/>}
