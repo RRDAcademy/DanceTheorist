@@ -9,5 +9,5 @@ export const metadata={metadataBase:new URL(process.env.SITE_URL||'http://localh
 export const viewport:Viewport={themeColor:'#f8f5f0'};
 
 export default function Layout({children}:{children:React.ReactNode}){
- return <html lang="en"><body><PublicNav/>{children}<PublicCredit/><PublicAnalytics/></body></html>;
+ return <html lang="en"><body><PublicNav/><div className="public-page-content">{children}</div><PublicCredit/><PublicAnalytics/></body></html>;
 }

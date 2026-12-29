@@ -23,6 +23,9 @@ def clean_rich_text(value):
   return False
  css=CSSSanitizer(allowed_css_properties=['color','background-color','font-family','font-size','font-weight','font-style','text-decoration','text-align','line-height','margin-left','margin-top','margin-bottom'])
  cleaned=bleach.clean(value,tags=TAGS,attributes=attribute,protocols=['http','https','mailto','tel'],css_sanitizer=css,strip=True)
+ # Story links always open separately. Inject these trusted attributes after
+ # sanitizing so editor-provided target/rel values can never override them.
+ cleaned=re.sub(r'<a(?=[\s>])','<a target="_blank" rel="noopener noreferrer"',cleaned)
  return re.sub(r'<img\b(?![^>]*\bsrc=)[^>]*>','',cleaned)
 
 def publication_html(value):
