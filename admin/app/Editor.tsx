@@ -13,9 +13,9 @@ import {TextStyleKit} from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Typography from '@tiptap/extension-typography';
-import {extractYouTubeId} from '../../shared/youtube';
-import {addImagePreviews} from '../../shared/imagePreviews';
-import ProgressiveImage from '../../shared/ProgressiveImage';
+import {extractYouTubeId} from './youtube';
+import {addImagePreviews} from './imagePreviews';
+import ProgressiveImage from './ProgressiveImage';
 type Media={id:number;url:string;preview?:string;name:string;alt:string;caption:string;credit:string;content_type:string;is_cover:boolean};
 type Props={value:string;onChange:(value:string)=>void;label?:string;minHeight?:number;media?:Media[];onAttach?:(file:File,id:string,previewUrl:string)=>void;resolvedImages?:Record<string,Media>;onCover?:(id:number|string)=>void;disabled?:boolean};
 const Figure=Image.extend({

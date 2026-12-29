@@ -1,6 +1,6 @@
 "use client";
 import {useState} from 'react';
-import ProgressiveImage from '../../shared/ProgressiveImage';
+import ProgressiveImage from './ProgressiveImage';
 
 export default function AuthorAvatar({src,preview,name='Author'}:{src?:string;preview?:string;name?:string}) {
   const [failed,setFailed]=useState('');

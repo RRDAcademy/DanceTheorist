@@ -7,7 +7,7 @@ import {AccountTableSkeleton} from './Skeleton';
 import AuthorAvatar from './AuthorAvatar';
 import Button from './Button';
 import Dropdown from './Dropdown';
-import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from '../../shared/FormValidation';
+import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from './FormValidation';
 
 export type ManagedAccount={id:number;username:string;first_name:string;last_name:string;role:string;is_active:boolean;photo_url?:string;photo_preview?:string};
 export type ManagedInvitation={id:number;email:string;role:string;status:'Pending'|'Accepted'|'Expired'|'Revoked';created_at:string;expires_at:string};

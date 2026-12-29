@@ -4,8 +4,8 @@ import {FormEvent,useEffect,useState,type InputHTMLAttributes} from 'react';
 import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import Button from './Button';
-import TurnstileWidget from '../../shared/TurnstileWidget';
-import {clearInvalidField,FieldLabel,validateNativeForm} from '../../shared/FormValidation';
+import TurnstileWidget from './TurnstileWidget';
+import {clearInvalidField,FieldLabel,validateNativeForm} from './FormValidation';
 
 type Mode='login'|'forgot'|'reset'|'invite';
 async function post(path:string,data:Record<string,unknown>){

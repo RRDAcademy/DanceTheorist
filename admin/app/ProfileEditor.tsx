@@ -5,7 +5,7 @@ import Dropdown from './Dropdown';
 import ConfirmationDialog from './ConfirmationDialog';
 import AvatarCropDialog from './AvatarCropDialog';
 import Button from './Button';
-import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from '../../shared/FormValidation';
+import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from './FormValidation';
 
 export type Profile={id:number;username:string;role:string;title:string;first_name:string;middle_name:string;last_name:string;email:string;phone_country:string;phone_number:string;photo_url:string;photo_preview:string;display_name:string};
 type ProfileDetails=Pick<Profile,'title'|'first_name'|'middle_name'|'last_name'|'email'|'phone_country'|'phone_number'>;

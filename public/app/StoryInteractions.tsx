@@ -1,7 +1,7 @@
 'use client';
 import {FormEvent,useEffect,useRef,useState} from 'react';
-import TurnstileWidget from '../../shared/TurnstileWidget';
-import {clearInvalidField,FieldLabel,validateNativeForm} from '../../shared/FormValidation';
+import TurnstileWidget from './TurnstileWidget';
+import {clearInvalidField,FieldLabel,validateNativeForm} from './FormValidation';
 
 type ReactionState={likes:number;dislikes:number;reaction:'like'|'dislike'|null};
 type Comment={id:number;name:string;body:string;created_at:string};

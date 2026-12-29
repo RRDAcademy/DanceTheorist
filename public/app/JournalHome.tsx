@@ -5,6 +5,7 @@ import Dropdown from './Dropdown';
 import {CardSkeletons} from './Skeleton';
 import {useEffect,useLayoutEffect,useState} from 'react';
 import {readJournalPosition,restoreJournalPosition} from './journalScroll';
+import EmptyState from './EmptyState';
 
 export type Article=StorySummary&{category_name:string;category:number;published_at:string};
 const articleCacheTtl=60_000;
@@ -88,8 +89,8 @@ export default function Home({initialStories=null}:{initialStories?:Article[]|nu
    {loading&&<CardSkeletons/>}
    {error&&<p role="alert" className="error">{error}</p>}
    <div className="grid story-grid">{visible.map(article=><StoryCard key={article.id} article={article}/>)}</div>
-   {!loading&&!error&&(q.trim()||category||tag)&&visible.length===0&&<p>No stories match your search. Try another search or category.</p>}
-   {!loading&&!error&&!q.trim()&&!category&&!tag&&!stories.length&&<p className="notice">The first stories are on their way. A space for thoughtful writing, one reflection at a time.</p>}
+   {!loading&&!error&&(q.trim()||category||tag)&&visible.length===0&&<EmptyState message="No stories match your search. Try another search or category."/>}
+   {!loading&&!error&&!q.trim()&&!category&&!tag&&!stories.length&&<EmptyState message="The first stories are on their way. A space for thoughtful writing, one reflection at a time."/>}
   </section></main>
  </>;
 }

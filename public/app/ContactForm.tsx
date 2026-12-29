@@ -1,8 +1,8 @@
 'use client';
 
 import {FormEvent,useState} from 'react';
-import TurnstileWidget from '../../shared/TurnstileWidget';
-import {clearInvalidField,FieldLabel,validateNativeForm} from '../../shared/FormValidation';
+import TurnstileWidget from './TurnstileWidget';
+import {clearInvalidField,FieldLabel,validateNativeForm} from './FormValidation';
 
 async function responseMessage(response:Response){
   const data=await response.json().catch(()=>({}));

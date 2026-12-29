@@ -1,8 +1,8 @@
 "use client";
 
 import {useEffect,useMemo,useRef} from 'react';
-import {renderYouTubeFigures} from '../../shared/youtube';
-import {addImagePreviews,type ImagePreview} from '../../shared/imagePreviews';
+import {renderYouTubeFigures} from './youtube';
+import {addImagePreviews,type ImagePreview} from './imagePreviews';
 type Article={body:string;media?:ImagePreview[]};
 export default function ArticleContent({article}:{article:Article}){
  const root=useRef<HTMLDivElement>(null);

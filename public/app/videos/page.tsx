@@ -1,5 +1,6 @@
 import {fetchBackendPublic} from '../../lib/backendFetch';
 import YouTubePlayer from '../YouTubePlayer';
+import EmptyState from '../EmptyState';
 import type {Metadata} from 'next';
 
 export const dynamic='force-dynamic';
@@ -16,5 +17,5 @@ async function videos():Promise<AppreciatedVideo[]>{
 export default async function Page(){
  let items:AppreciatedVideo[]=[];let failed=false;
  try{items=await videos()}catch{failed=true}
- return <main className="videos-appreciated-page">{failed?<p role="alert" className="error">The videos are temporarily unavailable. Please try again.</p>:items.length?<div className="appreciated-video-list">{items.map(item=><article className="appreciated-video-public" key={item.id}><YouTubePlayer videoId={item.youtube_id}/><p>{item.note}</p></article>)}</div>:<p className="videos-empty-message">No videos have been added yet.</p>}</main>;
+ return <main className="videos-appreciated-page">{failed?<p role="alert" className="error">The videos are temporarily unavailable. Please try again.</p>:items.length?<div className="appreciated-video-list">{items.map(item=><article className="appreciated-video-public" key={item.id}><YouTubePlayer videoId={item.youtube_id}/><p>{item.note}</p></article>)}</div>:<EmptyState message="No videos have been added yet."/>}</main>;
 }

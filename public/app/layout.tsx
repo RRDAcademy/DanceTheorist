@@ -1,4 +1,4 @@
-import '../../shared/document.css';
+import './document.css';
 import './globals.css';
 import type {Viewport} from 'next';
 import PublicAnalytics from './PublicAnalytics';

@@ -9,7 +9,7 @@ import ModalDialog from './ModalDialog';
 import ConfirmationDialog from './ConfirmationDialog';
 import ResultDialog,{type ActionResult} from './ResultDialog';
 import {Skeleton} from './Skeleton';
-import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from '../../shared/FormValidation';
+import {clearInvalidField,FieldLabel,FormError,validateNativeForm} from './FormValidation';
 
 type Video={id:number;youtube_id:string;note:string;status:'draft'|'published';created_at:string};
 type VideoForm={youtube_url:string;note:string;status:''|'draft'|'published'};
