@@ -91,6 +91,5 @@ export default function Home({initialStories=null}:{initialStories?:Article[]|nu
    {!loading&&!error&&(q.trim()||category||tag)&&visible.length===0&&<p>No stories match your search. Try another search or category.</p>}
    {!loading&&!error&&!q.trim()&&!category&&!tag&&!stories.length&&<p className="notice">The first stories are on their way. A space for thoughtful writing, one reflection at a time.</p>}
   </section></main>
-  <footer className="publication-footer"><div className="banner-introduction"><p className="banner-themes">{['Ideas','Education','Dance','Leadership','Research','Human Experience'].map((word,index,words)=><span key={word}>{word}{index===words.length-1?'.':','}</span>)}</p></div></footer>
  </>;
 }

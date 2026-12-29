@@ -96,7 +96,7 @@ main,main article,.admin-content,.public-article-preview{margin-left:0;margin-ri
 
 .homepage-search-status{margin:4px 0 -20px;color:#74655e;font-size:12px}
 
-.public-credit{flex:0 0 auto;max-width:1240px;width:100%;margin:0 auto;padding:8px 3% 20px;border-top:0;text-align:center;color:#555;font-size:.8rem}
+.site-footer{flex:0 0 auto;width:100%;margin:0;padding:18px 3% 20px;border-top:0;color:#555}.site-footer .public-credit{max-width:1240px;width:100%;margin:0 auto;padding:0;border:0;text-align:center;font-size:.8rem}
 .public-credit a{color:#790d20;font-weight:600;text-decoration:underline;text-decoration-color:#790d20;text-underline-offset:.2em}
 .public-credit a:hover{color:#5e0a19;text-decoration-color:#5e0a19}
 .public-credit a:focus-visible{outline:2px solid #790d20;outline-offset:4px;border-radius:2px}
